@@ -1,0 +1,8 @@
+#!/bin/bash
+# Aplica o layout e põe as letras acentuadas em teclas livres, para o xdotool digitá-las sem falhar.
+setxkbmap $1 $2 $3
+livres=($(xmodmap -pke | awk 'NF==3 && $2>150{print $2}'))
+i=0
+for k in "aacute Aacute" "agrave Agrave" "acircumflex Acircumflex" "atilde Atilde" "eacute Eacute" "ecircumflex Ecircumflex" "iacute Iacute" "oacute Oacute" "ocircumflex Ocircumflex" "otilde Otilde" "uacute Uacute" "udiaeresis Udiaeresis" "ccedilla Ccedilla" "ordfeminine masculine" "degree section" "ntilde Ntilde" "asciitilde asciicircum" "grave acute"; do
+  [ -n "${livres[i]}" ] && echo "keycode ${livres[i]} = $k"; i=$((i+1))
+done | xmodmap -

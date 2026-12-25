@@ -1,0 +1,20 @@
+#!/bin/bash
+# Recebe pedidos da página pela segunda porta serial, um por linha.
+stty -F /dev/ttyS1 raw -echo 115200
+exec 3<>/dev/ttyS1
+rm -f /run/canal; mkfifo -m 622 /run/canal
+while :; do cat /run/canal; done >&3 &
+trap 'kill $!' EXIT
+export DISPLAY=:0 HOME=/home/usuario USER=usuario LANG=pt_BR.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin:/usr/games:/usr/sbin:/sbin XAUTHORITY=/home/usuario/.Xauthority
+como() { setsid su -m usuario -s /bin/bash -c "$1" >/dev/null 2>&1 & }
+while read -r -u 3 cmd resto; do
+  case "$cmd" in
+    ping) echo ok >&3;;
+    fuso) [ "$resto" = "$(cat /run/fuso)" ] || { echo "$resto" > /run/fuso; pkill -x jwm; };;
+    hora) date -s "@$resto" >/dev/null 2>&1;;
+    teclado) [ "$resto" = "$(cat /run/teclado)" ] || { echo "$resto" > /run/teclado; su -m usuario -s /bin/bash -c "layout $resto" >/dev/null 2>&1; };;
+    texto) printf %s "$resto" | base64 -d > /run/texto; chmod 644 /run/texto; su -m usuario -s /bin/bash -c "xdotool type --clearmodifiers --delay 4 --file /run/texto" >/dev/null 2>&1;;
+    listar) printf 'arquivos %s\n' "$(cd /home/usuario/Compartilhada && find . -maxdepth 1 -type f -printf '%s\t%f\n' | base64 -w0)" >&3;;
+    abrir) como "cd ~; $resto";;
+  esac
+done

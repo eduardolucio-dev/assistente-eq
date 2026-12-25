@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linux no navegador</title>
+<meta name="claude:search" content="Um computador com Linux de verdade rodando dentro da página, num monitor desenhado sobre fundo amarelo. A pessoa usa a área de trabalho com mouse, teclado ou toque, abre terminal, Python, editor, desenho e jogos, envia e baixa arquivos e salva a máquina para continuar depois. Emulador de PC, máquina virtual, Linux no browser, v86.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--chao:light-dark(#ffc53d,#33260a);--tinta:light-dark(#1b1606,#ffe9b8);--tecla:light-dark(#fff3cf,#4c3a14);--fio:light-dark(#d99b0b,#6f5620);
+--caixa:light-dark(#f3eee1,#cbc4b2);--caixa2:light-dark(#d8d0bb,#a29a86);--gravado:#4d4736;--foco:light-dark(#0d2f4f,#8fd0ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--chao);color:var(--tinta);font:16px/1.5 Rubik,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header{display:flex;align-items:center;gap:6px 16px;padding:8px 16px;flex-wrap:wrap}
+h1{font-size:20px;line-height:1.1;font-weight:700;margin:0 auto 0 0}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button,select,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;border:0;border-radius:8px;background:var(--tecla);padding:0 14px;font-size:15px;font-weight:500;cursor:pointer;box-shadow:0 2px 0 var(--fio)}
+button:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+main{container-type:size;display:grid;place-items:center;padding:0}
+#monitor{width:min(calc(100cqw - 24px),calc((100cqh - 96px)*4/3));background:linear-gradient(var(--caixa),var(--caixa2));border-radius:18px 18px 22px 22px;padding:16px 16px 0;box-shadow:inset 0 2px 0 #fff9,inset 0 -4px 0 #0002,0 14px 0 -4px #0002}
+#vidro{position:relative;aspect-ratio:4/3;background:#05080c;border-radius:6px;box-shadow:0 0 0 5px #3c382e,0 0 0 6px #0003;overflow:hidden}
+#tela{position:absolute;inset:0;outline:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#tela canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+#tela>div{display:none!important}
+#aviso{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:16px;text-align:center;background:#05080c;color:#e9f1f7}
+#aviso[hidden]{display:none}#aviso p{margin:0;max-width:34ch}
+#aviso button{background:#ffc53d;color:#1b1606}#aviso button[hidden]{display:none}
+#barra{width:min(260px,60cqw);height:8px;border-radius:4px;background:#22303d;overflow:hidden}#barra i{display:block;height:100%;width:0;background:#ffc53d}
+#painel{display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 4px;color:var(--gravado);font-size:14px}
+#estado{flex:1;overflow-wrap:anywhere;line-height:1.25}
+#luz{width:22px;height:8px;border-radius:2px;background:#7d755f;flex:none}#luz.on{background:#2f9e44}
+#ligar{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:var(--caixa);color:var(--gravado);box-shadow:0 0 0 2px #8f866e,inset 0 -3px 0 #0002;display:grid;place-items:center}
+#ligar[aria-pressed=true]{color:#1c7a33}
+#teclas{display:none;gap:6px;padding:8px 12px max(12px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center}
+#teclas button{flex:1 0 60px;padding:0 6px}#teclas button[aria-pressed=true]{background:var(--tinta);color:var(--chao)}
+@media(pointer:coarse){#teclas{display:flex}}
+@media(max-width:700px){header{padding:8px 12px}h1{width:100%;font-size:18px}nav{gap:5px}nav button{padding:0 10px;font-size:14px}#monitor{padding:12px 12px 0;border-radius:14px}}
+dialog{border:0;border-radius:14px;padding:20px;width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:light-dark(#fffaf0,#2a2110);color:var(--tinta)}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 8px;font-size:22px;line-height:1.15}dialog p{margin:0 0 12px}
+dialog menu{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:16px 0 0;padding:0}
+textarea{width:100%;height:150px;border:2px solid var(--fio);border-radius:8px;padding:10px;background:light-dark(#fff,#1b1508);font-size:16px;resize:vertical}
+#lista{list-style:none;margin:0;padding:0}#lista li{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--fio)}#lista span{flex:1;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 12px}dt{font-weight:700}dd{margin:0}
+label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+</style></head><body>
+<header><h1>Linux no navegador</h1>
+<nav aria-label="Controles da máquina">
+<button id="enviar">Enviar arquivo</button><button id="baixar">Baixar arquivo</button><button id="texto">Digitar texto</button>
+<button id="salvar">Salvar máquina</button><button id="cheia">Tela cheia</button><button id="ajuda">Ajuda</button>
+</nav></header>
+<main><div id="monitor">
+<div id="vidro"><div id="tela" tabindex="0" role="application" aria-label="Tela do computador"><div></div><canvas></canvas></div>
+<div id="aviso"><p id="msg">Preparando o computador</p><div id="barra"><i></i></div><button id="acao" hidden></button></div></div>
+<div id="painel"><span id="luz" title="Atividade do disco"></span><span id="estado" role="status">Preparando</span>
+<button id="ligar" aria-label="Ligar ou desligar" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M11 3v8M6 6a7 7 0 1 0 10 0"/></svg></button></div>
+</div></main>
+<div id="teclas" aria-label="Teclas extras"></div>
+<input type="file" id="arquivo" multiple hidden>
+<dialog id="d-texto"><h2>Digitar texto na máquina</h2><p>O texto entra na janela que estiver ativa no Linux. Também serve para colar.</p>
+<textarea id="campo" aria-label="Texto para digitar" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<menu><button data-fecha>Cancelar</button><button id="mandar">Digitar</button><button id="mandar-enter">Digitar e dar Enter</button></menu></dialog>
+<dialog id="d-baixar"><h2>Baixar arquivos</h2><p id="lista-msg"></p><ul id="lista"></ul><menu><button data-fecha>Fechar</button></menu></dialog>
+<dialog id="d-ajuda"><h2>Como usar</h2>
+<dl><dt>Programas</dt><dd>Botão Menu, no canto inferior esquerdo do Linux.</dd>
+<dt>Arquivos</dt><dd>Os enviados caem na pasta Compartilhada, dentro da sua pasta pessoal. Para baixar algo, salve nessa mesma pasta.</dd>
+<dt>Salvar</dt><dd>Guarda a máquina inteira neste navegador, com as janelas abertas. Ao voltar, ela continua de onde parou. Sem salvar, tudo se perde ao fechar a página.</dd>
+<dt>Toque</dt><dd>Um toque clica, arrastar arrasta e segurar abre o menu do botão direito.</dd>
+<dt>Terminal</dt><dd>Ctrl+Shift+C copia e Ctrl+Shift+V cola, dentro do Linux.</dd>
+<dt>Senha</dt><dd>Não há. O comando sudo funciona direto.</dd>
+<dt>Internet</dt><dd>A máquina não tem acesso à internet.</dd></dl>
+<label for="teclado">Teclado <select id="teclado"><option value="br -variant abnt2">Português (ABNT2)</option><option value="us">Inglês (EUA)</option><option value="us -variant intl">Inglês internacional</option><option value="pt">Português (Portugal)</option><option value="es">Espanhol</option></select></label>
+<menu><button id="zerar">Apagar tudo e recomeçar</button><button data-fecha>Fechar</button></menu></dialog>
+<dialog id="d-zerar"><h2>Apagar esta máquina?</h2><p>Os arquivos criados no Linux e a máquina salva neste navegador serão apagados. O computador volta ao estado original.</p>
+<menu><button data-fecha>Cancelar</button><button id="zerar-sim">Apagar e recomeçar</button></menu></dialog>
+<script src="libv86.js"></script><script src="app.js"></script>
+</body></html>

@@ -11,3 +11,7 @@ App web (um único arquivo, `index.html`) que ouve o som pelo microfone do celul
 Abra pelo GitHub Pages (HTTPS, necessário para o microfone funcionar no celular) ou abra o `index.html` no Chrome.
 
 As sugestões são um ponto de partida: o microfone do celular não capta todas as frequências por igual, e quem decide é o ouvido.
+
+## Linux no navegador
+
+A pasta `linux-no-navegador/` é um projeto à parte: um computador com Linux que roda dentro da página. Veja o README dela.

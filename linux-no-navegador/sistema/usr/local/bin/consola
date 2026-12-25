@@ -1,0 +1,6 @@
+#!/bin/bash
+# Terminal de texto já autenticado
+export TERM=linux LANG=pt_BR.UTF-8 TZ="$(cat /run/fuso 2>/dev/null)"
+if [ "$1" = root ]; then export HOME=/root USER=root TERM=xterm-256color; cd; exec bash; fi
+export HOME=/home/usuario USER=usuario LOGNAME=usuario; cd
+exec su -m usuario -s /bin/bash -c 'exec bash'

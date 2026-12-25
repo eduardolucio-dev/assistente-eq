@@ -1,0 +1,2 @@
+Arquivos enviados pela página aparecem na pasta Compartilhada.
+O que você salvar nessa pasta também pode ser baixado pela página.

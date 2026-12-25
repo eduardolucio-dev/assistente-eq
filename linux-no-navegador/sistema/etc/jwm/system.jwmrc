@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<JWM>
+  <RootMenu onroot="123" height="28" label="Menu">
+    <Program label="Terminal">xterm</Program>
+    <Program label="Arquivos">pcmanfm</Program>
+    <Program label="Editor de texto">leafpad</Program>
+    <Program label="Desenho">mtpaint</Program>
+    <Program label="Calculadora">xcalc</Program>
+    <Separator/>
+    <Menu label="Jogos" height="28">
+      <Program label="Campo minado">/usr/games/ace-minesweeper</Program>
+      <Program label="Paciência">/usr/games/ace-canfield</Program>
+      <Program label="FreeCell">/usr/games/ace-freecell</Program>
+      <Program label="Spider">/usr/games/ace-spider</Program>
+      <Program label="Mahjong">/usr/games/ace-taipei</Program>
+      <Program label="Naves (XGalaga)">/usr/games/xgalaga</Program>
+      <Program label="Blocos (Bastet)">xterm -e /usr/games/bastet</Program>
+      <Program label="Invasores">xterm -e /usr/games/nInvaders</Program>
+      <Program label="Cobrinha">xterm -e /usr/games/snake</Program>
+    </Menu>
+    <Menu label="Sistema" height="28">
+      <Program label="Processos">xterm -geometry 100x28 -e htop</Program>
+      <Program label="Gerenciador MC">xterm -geometry 100x28 -e mc</Program>
+      <Program label="Python">xterm -e python3</Program>
+      <Program label="Terminal de administrador">xterm -e sudo -i</Program>
+    </Menu>
+    <Menu label="Acessórios" height="28">
+      <Program label="Olhos">xeyes</Program>
+      <Program label="Relógio">xclock</Program>
+      <Program label="Lupa">xmag</Program>
+      <Program label="Chuva de letras">xterm -e cmatrix</Program>
+    </Menu>
+    <Separator/>
+    <Restart label="Recarregar a área de trabalho"/>
+  </RootMenu>
+  <Tray x="0" y="-1" height="38" autohide="off">
+    <TrayButton label="Menu">root:1</TrayButton>
+    <Spacer width="6"/>
+    <TrayButton label="Terminal">exec:xterm</TrayButton>
+    <TrayButton label="Arquivos">exec:pcmanfm</TrayButton>
+    <Spacer width="6"/>
+    <TaskList maxwidth="190"/>
+    <Clock format="%d/%m  %H:%M"/>
+  </Tray>
+  <WindowStyle>
+    <Font>DejaVu Sans-10:bold</Font>
+    <Width>3</Width><Height>28</Height><Corner>5</Corner>
+    <Foreground>#33475b</Foreground><Background>#c9d6e2</Background><Outline>#5b7288</Outline>
+    <Active><Foreground>#ffffff</Foreground><Background>#1c5d99</Background><Outline>#0d2f4f</Outline></Active>
+  </WindowStyle>
+  <TrayStyle>
+    <Font>DejaVu Sans-10</Font>
+    <Foreground>#ffffff</Foreground><Background>#0d2f4f</Background><Outline>#0d2f4f</Outline>
+    <Active><Foreground>#0d2f4f</Foreground><Background>#ffc53d</Background></Active>
+  </TrayStyle>
+  <TaskListStyle><Font>DejaVu Sans-10</Font><Foreground>#dfeaf4</Foreground><Background>#1a4469</Background>
+    <Active><Foreground>#0d2f4f</Foreground><Background>#dfeaf4</Background></Active></TaskListStyle>
+  <TrayButtonStyle><Font>DejaVu Sans-10:bold</Font><Foreground>#ffffff</Foreground><Background>#0d2f4f</Background></TrayButtonStyle>
+  <ClockStyle><Font>DejaVu Sans-10:bold</Font><Foreground>#ffc53d</Foreground><Background>#0d2f4f</Background></ClockStyle>
+  <MenuStyle>
+    <Font>DejaVu Sans-10</Font><Foreground>#10243a</Foreground><Background>#f4f8fb</Background><Outline>#5b7288</Outline>
+    <Active><Foreground>#ffffff</Foreground><Background>#1c5d99</Background></Active>
+  </MenuStyle>
+  <PopupStyle><Font>DejaVu Sans-9</Font><Foreground>#10243a</Foreground><Background>#fff3cf</Background><Outline>#5b7288</Outline></PopupStyle>
+  <Desktops width="1" height="1"><Background type="image">/usr/share/fundo.png</Background></Desktops>
+  <DoubleClickSpeed>450</DoubleClickSpeed>
+  <DoubleClickDelta>4</DoubleClickDelta>
+  <FocusModel>click</FocusModel>
+  <SnapMode distance="10">border</SnapMode>
+  <MoveMode>outline</MoveMode>
+  <ResizeMode>outline</ResizeMode>
+  <Key mask="A" key="Tab">nextstacked</Key>
+  <Key mask="A" key="F4">close</Key>
+  <Key mask="A" key="F10">maximize</Key>
+</JWM>

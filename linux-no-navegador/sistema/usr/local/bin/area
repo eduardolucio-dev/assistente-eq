@@ -1,0 +1,2 @@
+#!/bin/bash
+exec su -m usuario -s /bin/bash -c 'exec /home/usuario/.xinitrc'

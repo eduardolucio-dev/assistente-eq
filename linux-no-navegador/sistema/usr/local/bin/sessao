@@ -1,0 +1,6 @@
+#!/bin/bash
+# Sobe a área de trabalho no tty1: o X como root, os programas como usuario
+export TZ="$(cat /run/fuso 2>/dev/null || echo '<-03>3')" LANG=pt_BR.UTF-8 HOME=/home/usuario USER=usuario LOGNAME=usuario SHELL=/bin/bash XDG_RUNTIME_DIR=/run/user/1000
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/games:/usr/sbin:/sbin
+cd; rm -f /tmp/.X0-lock
+exec xinit /usr/local/bin/area -- /usr/lib/xorg/Xorg :0 vt1 -ac -nolisten tcp -noreset -keeptty -logfile /tmp/Xorg.log >/tmp/xinit.log 2>&1

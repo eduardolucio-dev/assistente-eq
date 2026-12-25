@@ -1,0 +1,31 @@
+#!/bin/busybox sh
+# Inicialização da máquina
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -o remount,rw,noatime /
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=620,ptmxmode=666 devpts /dev/pts
+mount -t tmpfs -o mode=1777 shm /dev/shm
+mount -t tmpfs -o mode=1777 tmp /tmp
+mount -t tmpfs -o mode=755 run /run
+mkdir -p /run/user/1000 /tmp/.X11-unix /tmp/.ICE-unix; chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
+chown usuario: /run/user/1000
+hostname navegador
+busybox ip link set lo up
+# nomes fixos para teclado e mouse
+for d in /sys/class/input/event*; do
+  case "$(cat $d/device/name)" in
+    *keyboard*) ln -sf ${d##*/} /dev/input/teclado;;
+    *VMMouse*) if [ "$(cat $d/device/capabilities/abs)" != 0 ]; then ln -sf ${d##*/} /dev/input/mouse-abs; else ln -sf ${d##*/} /dev/input/mouse-rel; fi;;
+    *) ln -sf ${d##*/} /dev/input/mouse-rel;;
+  esac
+done
+touch /run/teclado /run/texto; chmod 666 /run/teclado
+echo "br -variant abnt2" > /run/teclado
+# fuso horário informado pela página
+for a in $(cat /proc/cmdline); do case "$a" in fuso=*) echo "${a#fuso=}" > /run/fuso;; esac; done
+# pasta compartilhada com a página
+mount -t 9p -o trans=virtio,version=9p2000.L,msize=131072,access=any host9p /home/usuario/Compartilhada 2>/dev/null
+chmod 777 /home/usuario/Compartilhada
+exit 0

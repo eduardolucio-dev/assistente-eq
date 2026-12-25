@@ -1,0 +1,6 @@
+::sysinit:/etc/rc
+::respawn:/usr/local/bin/canal
+tty1::respawn:/usr/local/bin/sessao
+tty2::respawn:/usr/local/bin/consola usuario
+ttyS0::respawn:/usr/local/bin/consola root
+::ctrlaltdel:/bin/busybox reboot -f
