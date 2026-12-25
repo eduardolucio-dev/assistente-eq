@@ -13,7 +13,7 @@
       <Program label="FreeCell">/usr/games/ace-freecell</Program>
       <Program label="Spider">/usr/games/ace-spider</Program>
       <Program label="Mahjong">/usr/games/ace-taipei</Program>
-      <Program label="Naves (XGalaga)">/usr/games/xgalaga</Program>
+      <Program label="Naves (XGalaga)">/usr/local/bin/xgalaga</Program>
       <Program label="Blocos (Bastet)">xterm -e /usr/games/bastet</Program>
       <Program label="Invasores">xterm -e /usr/games/nInvaders</Program>
       <Program label="Cobrinha">xterm -e /usr/games/snake</Program>

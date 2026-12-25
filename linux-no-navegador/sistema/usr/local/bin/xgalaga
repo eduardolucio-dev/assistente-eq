@@ -1,0 +1,3 @@
+#!/bin/sh
+# Sempre em janela: a troca de modo de vídeo não funciona no emulador
+exec /usr/games/xgalaga -window -nosound "$@"
