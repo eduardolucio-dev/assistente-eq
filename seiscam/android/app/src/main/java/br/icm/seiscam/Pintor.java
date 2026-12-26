@@ -90,7 +90,9 @@ final class Pintor {
         try { l.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
     void codificador(Surface s, int w, int hh) { esperar(() -> { enc = trocar(enc, s); encW = w; encH = hh; }); }
-    void tela(Surface s, int w, int hh) { esperar(() -> { tela = trocar(tela, s); telaW = w; telaH = hh; }); }
+    void tela(Surface s, int w, int hh) { esperar(() -> { tela = trocar(tela, s); telaW = w; telaH = hh;
+        // Sem esperar o vsync: o visor do celular nunca segura os quadros enviados ao computador.
+        if (tela != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(dpy, tela, tela, ctx)) EGL14.eglSwapInterval(dpy, 0); }); }
 
     void enquadrar(double dz, double px, double py, boolean espelha, int giros, double aspFonte, double aspSaida) {
         h.post(() -> { geo.dz = dz; geo.px = px; geo.py = py; geo.espelha = espelha; geo.giros = giros; geo.aspFonte = aspFonte; geo.aspSaida = aspSaida; });

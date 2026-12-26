@@ -195,7 +195,7 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         String seg = pref.getString("segredo", "");
         if (seg.isEmpty()) { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); seg = Base64.encodeToString(b, Base64.NO_WRAP | Base64.URL_SAFE); pref.edit().putString("segredo", seg).apply(); }
         JSONObject ola = new JSONObject();
-        String modelo = Build.MODEL.toLowerCase().startsWith(Build.MANUFACTURER.toLowerCase()) ? Build.MODEL : Build.MANUFACTURER + " " + Build.MODEL;
+        String modelo = Build.MODEL.regionMatches(true, 0, Build.MANUFACTURER, 0, Build.MANUFACTURER.length()) ? Build.MODEL : Build.MANUFACTURER + " " + Build.MODEL;
         String nome = Settings.Global.getString(getContentResolver(), "device_name");
         try { ola.put("proto", 1).put("segredo", seg).put("nome", nome == null || nome.isEmpty() ? Build.MODEL : nome).put("modelo", modelo); } catch (JSONException e) { throw new IllegalStateException(e); }
         rede[0] = new Rede(pref.getString("endereco", ""), ola, new Rede.Ouvinte() {
