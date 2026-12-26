@@ -15,4 +15,4 @@ Cada pessoa vê apenas o que a conta dela já permite no portal. Android 9 ou ma
 ./gradlew :app:testDebugUnitTest :app:assembleDebug   # JDK 21 e Android SDK
 ```
 
-[Segurança e auditoria](docs/SEGURANCA.md) · [Privacidade](docs/PRIVACIDADE.md) · [Assinatura e publicação](docs/PUBLICACAO.md)
+[Tudo sobre o projeto](docs/PROJETO.md) · [Segurança e auditoria](docs/SEGURANCA.md) · [Privacidade](docs/PRIVACIDADE.md) · [Assinatura e publicação](docs/PUBLICACAO.md)
