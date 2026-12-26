@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -135,4 +136,47 @@ func TestPacoteInvalido(t *testing.T) {
 		t.Fatal("não encerrou conexão inválida")
 	}
 	a.Close()
+}
+
+// Num celular de verdade o som chega antes da imagem do mesmo instante. Isso não pode picotar a gravação.
+func TestGravacaoContinuaComSomAdiantado(t *testing.T) {
+	pasta := t.TempDir()
+	c := novaCentral(t.TempDir(), pasta)
+	cel, _ := novoCel(t, c, strings.Repeat("g", 40))
+	c.aprovar(cel.id)
+	if m := c.gravar(1, true); m != "" {
+		t.Fatal(m)
+	}
+	pacote := func(tipo byte, ms int, chave bool, d []byte) {
+		p := binary.BigEndian.AppendUint64([]byte{tipo}, uint64(ms)*1000)
+		p = append(p, 0)
+		if chave {
+			p[9] = 1
+		}
+		c.publicar(cel, append(p, d...))
+		time.Sleep(time.Millisecond)
+	}
+	sps := []byte{0, 0, 0, 1, 0x67, 0x42, 0xC0, 0x1E, 0xDA, 0x02, 0x80, 0xBF, 0xE5, 0, 0, 0, 1, 0x68, 0xCE, 0x3C, 0x80}
+	arquivos := func() int { l, _ := filepath.Glob(filepath.Join(pasta, "*.mkv")); return len(l) }
+	video := func(ms int) {
+		if ms%1000 == 0 {
+			pacote(tVideo, ms, true, append(append([]byte{}, sps...), 0, 0, 0, 1, 0x65, 1, 2, 3))
+		} else {
+			pacote(tVideo, ms, false, []byte{0, 0, 0, 1, 0x41, 1, 2, 3})
+		}
+	}
+	for ms := 10000; ms < 15000; ms += 100 {
+		pacote(tAudio, ms+150, false, make([]byte, 64))
+		video(ms)
+	}
+	if n := arquivos(); n != 1 {
+		t.Fatalf("gravação contínua virou %d arquivos", n)
+	}
+	// O relógio do celular voltou atrás (reiniciou): aí sim, arquivo novo.
+	video(2000)
+	video(2100)
+	c.gravar(1, false)
+	if n := arquivos(); n != 2 {
+		t.Fatalf("depois de reiniciar esperava 2 arquivos, vieram %d", n)
+	}
 }

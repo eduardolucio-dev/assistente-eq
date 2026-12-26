@@ -171,7 +171,8 @@ type mkv struct {
 	base    uint64
 	cluster int64
 	aberto  bool
-	ultimo  int64
+	ultimo  int64 // fim do arquivo, contando som e imagem
+	ultimoV int64 // última imagem; o som chega antes dela e não serve para notar relógio reiniciado
 	cues    []byte
 	param   []byte
 	tamPos  int64 // onde corrigir o tamanho do Cluster atual
@@ -232,6 +233,9 @@ func (m *mkv) bloco(trilha byte, pts uint64, chave bool, d []byte) error {
 	m.esc([]byte{0x80 | trilha, byte(r >> 8), byte(r), fl})
 	if t > m.ultimo {
 		m.ultimo = t
+	}
+	if trilha == 1 {
+		m.ultimoV = t
 	}
 	return m.esc(d)
 }
@@ -363,7 +367,7 @@ func (g *Gravador) laco(c *Central, nome string) {
 			}
 			if ehChave(p) && len(sps) > 3 && pps != nil {
 				// Resolução ou codificador mudou, ou o celular reiniciou o relógio: novo arquivo.
-				if m != nil && (!bytes.Equal(m.param, append(append([]byte{}, sps...), pps...)) || ptsDe(p) < m.base+uint64(m.ultimo)*1000) {
+				if m != nil && (!bytes.Equal(m.param, append(append([]byte{}, sps...), pps...)) || ptsDe(p) < m.base+uint64(m.ultimoV)*1000) {
 					fechar()
 				}
 				for i := 1; m == nil && err == nil && i < 100; i++ {
