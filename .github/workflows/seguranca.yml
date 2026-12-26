@@ -34,4 +34,6 @@ jobs:
       - name: Falhas conhecidas
         working-directory: seiscam/servidor
         run: |
-          for so in linux windows; do GOOS= go install golang.org/x/vuln/cmd/govulncheck@v1.11.0; GOOS=$so "$(go env GOPATH)/bin/govulncheck" . ; done
+          export PATH="$(go env GOROOT)/bin:$PATH" # senão a ferramenta pergunta a versão ao Go antigo da máquina e falha
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          for so in linux windows; do GOOS=$so "$(go env GOPATH)/bin/govulncheck" . ; done
