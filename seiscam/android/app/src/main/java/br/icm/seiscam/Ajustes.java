@@ -9,7 +9,7 @@ import org.json.JSONObject;
 final class Ajustes {
     private static final String PADRAO = "{\"lente\":\"\",\"zoom\":1.0,\"dz\":1.0,\"px\":0.0,\"py\":0.0,\"ev\":0,\"exp\":\"auto\",\"iso\":200,\"obt\":16666666,"
         + "\"aeTrava\":false,\"foco\":\"auto\",\"focoPos\":0.0,\"wb\":\"auto\",\"wbK\":5200,\"wbTrava\":false,\"luz\":false,\"estab\":true,\"cintila\":\"60\","
-        + "\"ruido\":true,\"nitidez\":1,\"res\":1080,\"fps\":30,\"kbps\":9000,\"gira\":0,\"espelha\":false,\"vertical\":false,\"brilho\":0.0,\"contraste\":1.0,"
+        + "\"ruido\":true,\"nitidez\":1,\"res\":1080,\"fps\":30,\"kbps\":12000,\"gira\":0,\"espelha\":false,\"vertical\":false,\"brilho\":0.0,\"contraste\":1.0,"
         + "\"satur\":1.0,\"calor\":0.0,\"mic\":true,\"ganho\":1.0,\"tela\":\"normal\"}";
     private final SharedPreferences pref;
     private JSONObject s;

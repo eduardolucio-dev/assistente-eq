@@ -30,6 +30,7 @@ func quadro(chave bool) []byte {
 
 func TestVagas(t *testing.T) {
 	c := novaCentral(t.TempDir(), t.TempDir())
+	c.cfg.Trancado = true
 	cels := []*Celular{}
 	for i := 0; i < 7; i++ {
 		cel, _ := novoCel(t, c, strings.Repeat(string(rune('a'+i)), 40))

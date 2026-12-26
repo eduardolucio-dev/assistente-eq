@@ -36,7 +36,7 @@ final class Codificador {
             f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             f.setInteger(MediaFormat.KEY_BIT_RATE, kbps * 1000);
             f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 3);
             if (nivel < 2) {
                 f.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
                 f.setInteger(MediaFormat.KEY_PRIORITY, 0);
@@ -44,6 +44,9 @@ final class Codificador {
                 f.setInteger(MediaFormat.KEY_LATENCY, 1);
             }
             if (nivel == 0) {
+                f.setInteger(MediaFormat.KEY_OPERATING_RATE, fps * 2); // codifica cada quadro mais depressa
+                if (Build.VERSION.SDK_INT >= 31 && c.getCodecInfo().getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_QpBounds))
+                    f.setInteger(MediaFormat.KEY_VIDEO_QP_MAX, 40); // limita os "quadradinhos" em cenas agitadas
                 f.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh);
                 f.setInteger(MediaFormat.KEY_LEVEL, w * h > 1920 * 1088 ? MediaCodecInfo.CodecProfileLevel.AVCLevel52 : MediaCodecInfo.CodecProfileLevel.AVCLevel42);
                 f.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);

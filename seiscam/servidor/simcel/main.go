@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
 	"flag"
@@ -61,8 +62,8 @@ func (c *cel) estado() {
 	c.env(2, b)
 }
 
-func midia(t0 time.Time, chave bool, d []byte) []byte {
-	b := binary.BigEndian.AppendUint64(nil, uint64(time.Since(t0).Microseconds()))
+func midia(chave bool, d []byte) []byte {
+	b := binary.BigEndian.AppendUint64(nil, uint64(time.Now().UnixMicro()))
 	f := byte(0)
 	if chave {
 		f = 1
@@ -71,7 +72,7 @@ func midia(t0 time.Time, chave bool, d []byte) []byte {
 }
 
 func rodar(i int) error {
-	con, err := net.Dial("tcp", *srv)
+	con, err := tls.Dial("tcp", *srv, &tls.Config{InsecureSkipVerify: true}) // só testes: o app de verdade confere a chave
 	if err != nil {
 		return err
 	}
@@ -80,7 +81,7 @@ func rodar(i int) error {
 		"foco": "auto", "focoPos": 0.0, "wb": "auto", "wbK": 5200, "wbTrava": false, "luz": false, "estab": true, "cintila": "60", "ruido": true, "nitidez": 1, "res": *res, "fps": 30, "kbps": 9000,
 		"gira": 0, "espelha": false, "vertical": false, "brilho": 0.0, "contraste": 1.0, "satur": 1.0, "calor": 0.0, "mic": true, "ganho": 1.0, "tela": "normal"}}
 	nomes := []string{"Púlpito", "Geral", "Louvor", "Teclado", "Bateria", "Entrada"}
-	ola, _ := json.Marshal(map[string]any{"proto": 1, "segredo": strings.Repeat(fmt.Sprint(i%10), 40), "nome": nomes[(i-1)%6], "modelo": "Simulado"})
+	ola, _ := json.Marshal(map[string]any{"proto": 2, "segredo": strings.Repeat(fmt.Sprint(i%10), 40), "nome": nomes[(i-1)%6], "modelo": "Simulado"})
 	if err := c.env(1, ola); err != nil {
 		return err
 	}
@@ -97,6 +98,9 @@ func rodar(i int) error {
 			if _, err := io.ReadFull(r, b); err != nil {
 				fim <- err
 				return
+			}
+			if b[0] != 10 {
+				continue
 			}
 			var m struct {
 				Cmd string
@@ -132,7 +136,7 @@ func rodar(i int) error {
 	cor := []string{"red", "green", "blue", "orange", "purple", "teal"}[(i-1)%6]
 	cmd := exec.Command("ffmpeg", "-loglevel", "error", "-re", "-stream_loop", "-1", "-f", "lavfi", "-i",
 		fmt.Sprintf("testsrc2=s=%dx%d:r=30,drawbox=w=%d:h=%d:color=%s:t=fill,drawbox=x=0:y=0:w=iw:h=ih:color=%s:t=20", w, *res, w/5, *res/5, cor, cor),
-		"-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-b:v", "4M", "-g", "15", "-x264-params", "aud=1:sliced-threads=0", "-f", "h264", "-")
+		"-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-b:v", "4M", "-g", "15", "-x264-params", "aud=1:sliced-threads=0:repeat-headers=1", "-f", "h264", "-")
 	out, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
 		return err
@@ -146,7 +150,7 @@ func rodar(i int) error {
 				binary.LittleEndian.PutUint16(b[j*2:], uint16(int16(6000*math.Sin(float64(k*960+j)*2*math.Pi*440/48000))))
 			}
 			time.Sleep(time.Until(t0.Add(time.Duration(k) * 20 * time.Millisecond)))
-			if c.env(4, midia(t0, false, b)) != nil {
+			if c.env(4, midia(false, b)) != nil {
 				return
 			}
 		}
@@ -168,7 +172,7 @@ func rodar(i int) error {
 					break
 				}
 				q := ac[:k+5]
-				if err := c.env(3, midia(t0, bytes.Contains(q, []byte{0, 0, 1, 0x65}), q)); err != nil {
+				if err := c.env(3, midia(bytes.Contains(q, []byte{0, 0, 1, 0x65}), q)); err != nil {
 					fim <- err
 					return
 				}

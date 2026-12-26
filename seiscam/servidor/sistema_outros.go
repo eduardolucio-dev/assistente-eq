@@ -23,3 +23,7 @@ func abrirJanela(url string) {
 	signal.Notify(s, os.Interrupt)
 	<-s
 }
+
+func prioridade()                          {}
+func proteger(b []byte) ([]byte, error)    { return b, nil } // só para testes: o arquivo já é 0600
+func desproteger(b []byte) ([]byte, error) { return b, nil }

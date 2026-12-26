@@ -1,7 +1,9 @@
 // Recebe H.264 (Annex B) e PCM por WebSocket e desenha com WebCodecs. Usado no painel e no OBS.
 class Player {
-  constructor(cam, { audio = false, quadro, sinal } = {}) {
-    Object.assign(this, { cam, audio, quadro, sinal, fim: false, temSinal: false, volume: 0 });
+  constructor(cam, { audio = false, quadro, sinal, pausar } = {}) {
+    Object.assign(this, { cam, audio, quadro, sinal, pausar, fim: false, temSinal: false, volume: 0, folga: Infinity, pediu: 0 });
+    // Janela escondida não gasta o computador; ao voltar, retoma num quadro completo.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.atrasou(); });
     this.conectar();
   }
   conectar() {
@@ -21,6 +23,12 @@ class Player {
     if (b[0] === 4) return this.som(dados);
     if (b[0] !== 3) return;
     const chave = (b[9] & 1) === 1;
+    if (this.pausar?.()) { this.pulando = true; return; }
+    // Fila crescendo na página ou no decodificador: joga fora o que ficou velho em vez de mostrar com atraso.
+    const agora = performance.now(), d = agora - pts / 1000;
+    if (pts < this.ultimo || d - this.folga > 60000) this.folga = Infinity; // relógio do celular reiniciou
+    this.ultimo = pts; this.folga = Math.min(this.folga + .02, d);
+    if (!chave && !this.pulando && (d - this.folga > 350 || this.dec?.decodeQueueSize > 5)) this.atrasou();
     if (chave) {
       const c = Player.codecDe(dados);
       if (c && (c !== this.codec || !this.dec)) {
@@ -33,16 +41,18 @@ class Player {
           },
           error: () => { if (d === this.dec) this.largar(); }
         });
-        d.configure({ codec: c, optimizeForLatency: true });
+        d.configure(this.cfg = { codec: c, optimizeForLatency: true });
       }
     }
     if (!this.dec) return;
-    // Aba parada por um tempo: descarta o atraso e retoma no próximo quadro-chave.
-    if (this.dec.decodeQueueSize > 12 && !chave) { this.pulando = true; }
-    if (chave) this.pulando = false;
+    if (chave) { this.pulando = false; if (this.dec.decodeQueueSize > 5) { this.dec.reset(); this.dec.configure(this.cfg); } }
     if (this.pulando) return;
     try { this.dec.decode(new EncodedVideoChunk({ type: chave ? 'key' : 'delta', timestamp: pts, data: dados })); }
     catch { this.largar(); }
+  }
+  atrasou() {
+    this.pulando = true; const t = performance.now();
+    if (t - this.pediu > 300 && this.ws.readyState === 1) { this.pediu = t; this.ws.send('chave'); }
   }
   static codecDe(d) {
     for (let i = 0; i + 7 < d.length; i++)

@@ -30,6 +30,13 @@ func soLocal(h http.Handler) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "+
+			"connect-src 'self' ws://127.0.0.1:4861 ws://localhost:4861; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 		h.ServeHTTP(w, r)
 	})
 }
@@ -61,9 +68,27 @@ func (c *Central) wsVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer ws.CloseNow()
-	ctx := ws.CloseRead(r.Context())
+	ws.SetReadLimit(64)
+	ctx, parar := context.WithCancel(r.Context())
+	defer parar()
 	s := c.inscrever(n, r.URL.Query().Get("audio") == "1")
 	defer c.desinscrever(s)
+	go func() { // qualquer mensagem da página significa "atrasei, mande um quadro completo"
+		defer parar()
+		for {
+			if _, _, err := ws.Read(ctx); err != nil {
+				return
+			}
+			c.mu.Lock()
+			s.espera = true
+			cam := s.cam
+			if cam == 0 {
+				cam = c.programa
+			}
+			c.pedirChave(cam)
+			c.mu.Unlock()
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -195,6 +220,12 @@ func (c *Central) executar(p pedido) string {
 			}
 			c.salvar()
 		}
+		c.mu.Unlock()
+		c.avisar()
+	case "trancar":
+		c.mu.Lock()
+		c.cfg.Trancado = p.Ligar
+		c.salvar()
 		c.mu.Unlock()
 		c.avisar()
 	case "audio":

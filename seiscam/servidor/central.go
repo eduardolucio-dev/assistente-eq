@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -26,7 +27,9 @@ type Aparelho struct {
 
 type Config struct {
 	Aparelhos map[string]*Aparelho `json:"aparelhos"`
-	Audio     int                  `json:"audio"` // 0 = segue o Programa; 1..6 = câmera fixa; -1 = mudo
+	Audio     int                  `json:"audio"`               // 0 = segue o Programa; 1..6 = câmera fixa; -1 = mudo
+	Trancado  bool                 `json:"trancado"`            // celular novo só entra com Aceitar
+	Removidos []string             `json:"removidos,omitempty"` // recusados ou removidos: não voltam sozinhos
 }
 
 type Inscrito struct {
@@ -59,11 +62,15 @@ type Central struct {
 	mudou     chan struct{}
 	paineis   map[chan []byte]bool
 	pastaRec  string
+	ident     *Identidade
+	conexoes  chan struct{}
+	porIP     Limite
 }
 
 func novaCentral(pastaCfg, pastaRec string) *Central {
 	c := &Central{inscritos: map[*Inscrito]bool{}, pendentes: map[string]*Celular{}, mudou: make(chan struct{}, 1),
-		paineis: map[chan []byte]bool{}, arquivo: filepath.Join(pastaCfg, "config.json"), pastaRec: pastaRec, previa: 1}
+		paineis: map[chan []byte]bool{}, arquivo: filepath.Join(pastaCfg, "config.json"), pastaRec: pastaRec, previa: 1,
+		conexoes: make(chan struct{}, 32), porIP: Limite{max: 8}}
 	if b, err := os.ReadFile(c.arquivo); err == nil {
 		if err := json.Unmarshal(b, &c.cfg); err != nil {
 			log.Print("configuração ilegível, começando do zero: ", err)
@@ -111,6 +118,13 @@ func (c *Central) entrar(cel *Celular) {
 	defer c.mu.Unlock()
 	if a := c.cfg.Aparelhos[cel.id]; a != nil {
 		c.ocupar(cel, a)
+		return
+	}
+	if v := c.vagaLivre(); v > 0 && !c.cfg.Trancado && !slices.Contains(c.cfg.Removidos, cel.id) {
+		a := &Aparelho{Vaga: v, Nome: cel.ola.Nome}
+		c.cfg.Aparelhos[cel.id] = a
+		c.ocupar(cel, a)
+		log.Printf("celular novo %q entrou sozinho como câmera %d", cel.ola.Nome, v)
 		return
 	}
 	if len(c.pendentes) >= 12 {
@@ -169,6 +183,26 @@ func (c *Central) semSinal(s *Inscrito) {
 	}
 }
 
+func (c *Central) vagaLivre() int { // com c.mu
+	for n := 1; n <= nVagas; n++ {
+		if id, _ := c.aparelhoDa(n); id == "" {
+			return n
+		}
+	}
+	return 0
+}
+
+// remover impede que o celular volte sozinho; só com Aceitar.
+func (c *Central) remover(id string) { // com c.mu
+	if !slices.Contains(c.cfg.Removidos, id) {
+		c.cfg.Removidos = append(c.cfg.Removidos, id)
+	}
+	if n := len(c.cfg.Removidos); n > 100 {
+		c.cfg.Removidos = c.cfg.Removidos[n-100:]
+	}
+	c.salvar()
+}
+
 func (c *Central) aprovar(id string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -176,16 +210,7 @@ func (c *Central) aprovar(id string) string {
 	if cel == nil {
 		return "Esse celular já não está mais esperando."
 	}
-	usada := map[int]string{}
-	for k, a := range c.cfg.Aparelhos {
-		usada[a.Vaga] = k
-	}
-	vaga := 0
-	for n := 1; n <= nVagas && vaga == 0; n++ {
-		if usada[n] == "" {
-			vaga = n
-		}
-	}
+	vaga := c.vagaLivre()
 	if vaga == 0 { // todas reservadas: reaproveita a desligada há mais tempo
 		var velho *Aparelho
 		for _, a := range c.cfg.Aparelhos {
@@ -197,9 +222,11 @@ func (c *Central) aprovar(id string) string {
 			return "As 6 câmeras já estão em uso. Remova uma para aceitar outro celular."
 		}
 		vaga = velho.Vaga
-		delete(c.cfg.Aparelhos, usada[vaga])
+		velhoID, _ := c.aparelhoDa(vaga)
+		delete(c.cfg.Aparelhos, velhoID)
 	}
 	delete(c.pendentes, id)
+	c.cfg.Removidos = slices.DeleteFunc(c.cfg.Removidos, func(x string) bool { return x == id })
 	a := &Aparelho{Vaga: vaga, Nome: cel.ola.Nome}
 	c.cfg.Aparelhos[id] = a
 	c.ocupar(cel, a)
@@ -211,6 +238,7 @@ func (c *Central) recusar(id string) {
 	defer c.mu.Unlock()
 	if cel := c.pendentes[id]; cel != nil {
 		delete(c.pendentes, id)
+		c.remover(id)
 		cel.enviar(pacoteJSON(tComando, map[string]any{"cmd": "recusado"}))
 		time.AfterFunc(500*time.Millisecond, cel.fechar)
 	}
@@ -234,7 +262,7 @@ func (c *Central) esquecer(n int) {
 		return
 	}
 	delete(c.cfg.Aparelhos, id)
-	c.salvar()
+	c.remover(id)
 	if cel := c.vagas[n].cel; cel != nil {
 		cel.vaga = 0
 		c.esvaziar(n)
@@ -284,9 +312,13 @@ func (c *Central) trocar(a, b int) string {
 // ---- distribuição
 
 func (c *Central) inscrever(cam int, audio bool) *Inscrito {
+	return c.inscreverFila(cam, audio, map[bool]int{false: 10, true: 30}[audio]) // ao vivo: fila curta
+}
+
+func (c *Central) inscreverFila(cam int, audio bool, fila int) *Inscrito {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := &Inscrito{cam: cam, audio: audio, ch: make(chan []byte, 90), espera: true}
+	s := &Inscrito{cam: cam, audio: audio, ch: make(chan []byte, fila), espera: true}
 	c.inscritos[s] = true
 	n := cam
 	if cam == 0 {
@@ -438,6 +470,7 @@ type camJSON struct {
 }
 
 func (c *Central) estado() []byte {
+	ips, instalado := ipsLocais(), webcamsInstaladas() // chamadas ao sistema ficam fora da trava do vídeo
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	cams := []camJSON{}
@@ -461,7 +494,8 @@ func (c *Central) estado() []byte {
 	}
 	sort.Slice(pend, func(i, j int) bool { return pend[i]["id"] < pend[j]["id"] })
 	b, _ := json.Marshal(map[string]any{"tipo": "estado", "cams": cams, "pendentes": pend, "programa": c.programa,
-		"previa": c.previa, "audio": c.cfg.Audio, "ips": ipsLocais(), "pasta": c.pastaRec, "instalado": webcamsInstaladas(),
+		"previa": c.previa, "audio": c.cfg.Audio, "ips": ips, "pasta": c.pastaRec, "instalado": instalado,
+		"trancado": c.cfg.Trancado, "codigo": codigo(c.ident.impressao),
 		"windows": ehWindows, "versao": versao})
 	return b
 }

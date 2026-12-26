@@ -79,3 +79,4 @@ dialog h2{margin:0 0 4px;font-size:19px}dialog h3{margin-top:18px}
 #avisos{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:grid;gap:8px;z-index:50}#avisos div{background:#2b2148;border:1px solid var(--v);border-radius:10px;padding:10px 16px;box-shadow:0 8px 24px #000a}
 @media(max-width:1150px){main{grid-template-columns:minmax(0,1fr) 330px}.monitores{grid-template-columns:1fr 96px 1fr}#bCut{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ln2{display:flex;gap:10px;align-items:center;font-weight:600}.ln2 input{width:18px;height:18px;accent-color:var(--v2)}.cod{font-size:20px;letter-spacing:2px}

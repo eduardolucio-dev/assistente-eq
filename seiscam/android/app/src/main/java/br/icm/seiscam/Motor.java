@@ -59,6 +59,7 @@ final class Motor {
     Motor(Context c, Ajustes aj, Rede[] rede, Ouvinte o) {
         app = c.getApplicationContext(); this.aj = aj; this.rede = rede; ouv = o;
         cm = app.getSystemService(CameraManager.class);
+        pintor.porteiro = () -> { Rede n = rede[0]; return n == null || n.folga(); };
         th.start(); h = new Handler(th.getLooper());
         h.post(() -> { listar(); abrir(); });
     }

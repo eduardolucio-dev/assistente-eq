@@ -18,8 +18,9 @@ const (
 	tPong    = 5
 	tSemSina = 6 // servidor -> consumidores: câmera sem sinal
 	tComando = 10
+	tRecebi  = 11 // servidor -> celular: pts do quadro que chegou
 
-	maxPacote = 16 << 20
+	maxPacote = 8 << 20
 	portaLAN  = 4860 // celulares (TCP) e descoberta (UDP)
 	portaWeb  = 4861 // painel e OBS, só neste computador
 	portaCam  = 4862 // webcams virtuais, só neste computador

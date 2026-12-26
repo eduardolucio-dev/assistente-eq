@@ -24,7 +24,6 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.text.InputType;
-import android.util.Base64;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -38,7 +37,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.security.SecureRandom;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -55,7 +53,8 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
     private boolean conectado, estadoMarcado; private int vaga; private String nomeCam = "", tally = "livre", situacao = "";
 
     private FrameLayout raiz; private SurfaceView visor; private View borda, preto; private TextView selo, info, txtSituacao, gigante, avisoPerm; private LinearLayout cartao, botoes, permissao;
-    private Button bLuz, bMic; private EditText campo;
+    private Button bLuz, bMic; private EditText campo; private TextView txtCodigo; private LinearLayout opcoes; private Cofre cofre;
+    private WifiManager.MulticastLock difusao;
 
     // ---------------------------------------------------------------- tela
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -71,7 +70,8 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         pref = getSharedPreferences("seiscam", MODE_PRIVATE);
-        aj = new Ajustes(pref);
+        aj = new Ajustes(pref); cofre = new Cofre(pref);
+        if (Build.VERSION.SDK_INT >= 31) getWindow().setHideOverlayWindows(true); // nenhum outro app desenha por cima deste
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         raiz = new FrameLayout(this); raiz.setBackgroundColor(Color.BLACK);
         visor = new SurfaceView(this); visor.getHolder().addCallback(this); raiz.addView(visor, em(ENCH, ENCH, 0));
@@ -85,7 +85,7 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
 
         botoes = new LinearLayout(this); botoes.setOrientation(LinearLayout.VERTICAL);
         bLuz = botao("Lanterna", false, v -> local("luz", !aj.sim("luz")));
-        bMic = botao("Microfone", false, v -> local("mic", !aj.sim("mic")));
+        bMic = botao("Microfone", false, v -> { boolean liga = !aj.sim("mic") || pref.getBoolean("mudo", false); pref.edit().putBoolean("mudo", !liga).apply(); local("mic", liga); });
         for (Button x : new Button[]{botao("Trocar lente", false, v -> trocarLente()), bLuz, bMic, botao("Apagar tela", false, v -> local("tela", "economia")), botao("Conexão", false, v -> { cartao.setVisibility(cartao.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE); })}) {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(128), dp(48)); p.bottomMargin = dp(8); botoes.addView(x, p);
         }
@@ -94,14 +94,19 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         cartao = new LinearLayout(this); cartao.setOrientation(LinearLayout.VERTICAL); cartao.setBackground(fundo(0xF212121D, 16, LINHA)); cartao.setPadding(dp(22), dp(18), dp(22), dp(18)); cartao.setClickable(true);
         TextView marca = texto("SeisCam", 24, Color.WHITE, true); cartao.addView(marca);
         txtSituacao = texto("", 15, 0xFFC4B5FD, false); txtSituacao.setPadding(0, dp(4), 0, dp(12)); cartao.addView(txtSituacao);
-        TextView dica = texto("Abra o SeisCam no computador. Os dois precisam estar na mesma rede Wi‑Fi. Com cabo USB, ligue a Ancoragem USB.", 13, CINZA, false); cartao.addView(dica);
+        opcoes = new LinearLayout(this); opcoes.setOrientation(LinearLayout.VERTICAL); cartao.addView(opcoes);
+        TextView dica = texto("Abra o SeisCam no computador, na mesma rede Wi‑Fi. A conexão é automática. Com cabo USB, ligue a Ancoragem USB.", 13, CINZA, false); cartao.addView(dica);
+        txtCodigo = texto("", 13, CINZA, false); txtCodigo.setPadding(0, dp(8), 0, 0); cartao.addView(txtCodigo);
         LinearLayout l = new LinearLayout(this); l.setPadding(0, dp(12), 0, 0);
-        campo = new EditText(this); campo.setHint("Endereço, ex.: 192.168.0.10"); campo.setHintTextColor(0xFF6B6B88); campo.setTextColor(Color.WHITE); campo.setTextSize(15); campo.setSingleLine(); campo.setText(pref.getString("endereco", ""));
+        campo = new EditText(this); campo.setHint("Só se não achar: 192.168.0.10"); campo.setHintTextColor(0xFF6B6B88); campo.setTextColor(Color.WHITE); campo.setTextSize(15); campo.setSingleLine(); campo.setText(pref.getString("endereco", ""));
         campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI); campo.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI); campo.setBackground(fundo(0xFF0A0A12, 10, LINHA)); campo.setPadding(dp(12), 0, dp(12), 0);
         campo.setOnEditorActionListener((v, a, e) -> { conectarEm(); return true; });
         l.addView(campo, new LinearLayout.LayoutParams(0, dp(48), 1));
         LinearLayout.LayoutParams pc = new LinearLayout.LayoutParams(AJUS, dp(48)); pc.leftMargin = dp(8); l.addView(botao("Conectar", true, v -> conectarEm()), pc);
         cartao.addView(l);
+        LinearLayout.LayoutParams pe = new LinearLayout.LayoutParams(ENCH, dp(48)); pe.topMargin = dp(8);
+        cartao.addView(botao("Esquecer computador", false, v -> { cofre.esquecer(); campo.setText(""); pref.edit().remove("endereco").apply(); if (rede[0] != null) rede[0].trocarEndereco(""); }), pe);
+        cartao.setFilterTouchesWhenObscured(true);
         raiz.addView(cartao, em(dp(420), AJUS, Gravity.CENTER));
 
         permissao = new LinearLayout(this); permissao.setOrientation(LinearLayout.VERTICAL); permissao.setGravity(Gravity.CENTER); permissao.setBackgroundColor(0xFF0A0A12); permissao.setClickable(true); permissao.setPadding(dp(40), 0, dp(40), 0);
@@ -148,9 +153,11 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         GradientDrawable b = new GradientDrawable(); b.setColor(Color.TRANSPARENT);
         if (conectado && !tally.equals("livre")) b.setStroke(dp(6), ar ? VERMELHO : VERDE);
         borda.setBackground(b);
+        String pc = rede[0] == null ? "" : rede[0].computador();
+        txtCodigo.setVisibility(pc.isEmpty() ? View.GONE : View.VISIBLE); if (!pc.isEmpty()) txtCodigo.setText("Conexão criptografada. Código do computador: " + Cofre.codigo(pc));
         txtSituacao.setText(conectado ? "Conectado como câmera " + vaga : situacao);
         bLuz.setBackground(fundo(aj.sim("luz") ? VIOLETA : PAINEL, 10, LINHA));
-        boolean micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        boolean micOk = !pref.getBoolean("mudo", false) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         bMic.setText(aj.sim("mic") && micOk ? "Microfone" : "Mudo"); bMic.setBackground(fundo(aj.sim("mic") && micOk ? PAINEL : 0xFF5C1720, 10, LINHA));
         boolean eco = aj.txt("tela").equals("economia");
         preto.setVisibility(eco ? View.VISIBLE : View.GONE);
@@ -192,13 +199,14 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         SurfaceHolder s = visor.getHolder(); if (s.getSurface() != null && s.getSurface().isValid()) motor.tela(s.getSurface(), visor.getWidth(), visor.getHeight());
         wifi = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SeisCam");
         wifi.acquire();
-        String seg = pref.getString("segredo", "");
-        if (seg.isEmpty()) { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); seg = Base64.encodeToString(b, Base64.NO_WRAP | Base64.URL_SAFE); pref.edit().putString("segredo", seg).apply(); }
+        difusao = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("SeisCam"); difusao.acquire();
+        pref.edit().remove("segredo").apply(); // da versão 1.0
         JSONObject ola = new JSONObject();
         String modelo = Build.MODEL.regionMatches(true, 0, Build.MANUFACTURER, 0, Build.MANUFACTURER.length()) ? Build.MODEL : Build.MANUFACTURER + " " + Build.MODEL;
         String nome = Settings.Global.getString(getContentResolver(), "device_name");
-        try { ola.put("proto", 1).put("segredo", seg).put("nome", nome == null || nome.isEmpty() ? Build.MODEL : nome).put("modelo", modelo); } catch (JSONException e) { throw new IllegalStateException(e); }
-        rede[0] = new Rede(pref.getString("endereco", ""), ola, new Rede.Ouvinte() {
+        try { ola.put("proto", 2).put("nome", nome == null || nome.isEmpty() ? Build.MODEL : nome).put("modelo", modelo); } catch (JSONException e) { throw new IllegalStateException(e); }
+        rede[0] = new Rede(pref.getString("endereco", ""), ola, cofre, new Rede.Ouvinte() {
+            @Override public void escolher(java.util.List<Busca.Pc> l) { ui.post(() -> oferecer(l)); }
             @Override public void situacao(String t, boolean c) { ui.post(() -> situacao(t, c, this)); }
             @Override public void comando(JSONObject c) { ui.post(() -> { if (motor != null) comandar(c); }); }
             @Override public void precisaChave() { Motor m = motor; if (m != null) m.chave(); }
@@ -208,17 +216,26 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         getSystemService(DisplayManager.class).registerDisplayListener(giro, ui);
         ui.removeCallbacks(batida); ui.postDelayed(batida, 3000);
     }
+    private String ofertas = "";
+    private void oferecer(java.util.List<Busca.Pc> l) {
+        StringBuilder k = new StringBuilder(); for (Busca.Pc p : l) k.append(p.chave).append(p.nome);
+        if (k.toString().equals(ofertas)) return; // não recria o botão debaixo do dedo
+        ofertas = k.toString(); opcoes.removeAllViews();
+        for (Busca.Pc p : l) { LinearLayout.LayoutParams x = new LinearLayout.LayoutParams(ENCH, dp(48)); x.bottomMargin = dp(8);
+            opcoes.addView(botao(p.nome + "  ·  " + Cofre.codigo(p.chave), true, v -> { if (rede[0] != null) rede[0].usar(p.chave); }), x); }
+    }
     private void desligar() {
         ui.removeCallbacks(batida); getSystemService(DisplayManager.class).unregisterDisplayListener(giro);
         if (rede[0] != null) { rede[0].parar(); rede[0] = null; }
         conectado = false; tally = "livre"; microfone();
         if (motor != null) { motor.fechar(); motor = null; }
-        if (wifi != null) { wifi.release(); wifi = null; }
+        if (wifi != null) { wifi.release(); wifi = null; } if (difusao != null) { difusao.release(); difusao = null; }
         aj.por("luz", false); aj.por("tela", "normal");
         cartao.setVisibility(View.VISIBLE);
     }
     private void microfone() {
-        boolean quer = conectado && aj.sim("mic") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        // Mudo no celular vence: o computador não consegue religar o microfone.
+        boolean quer = conectado && aj.sim("mic") && !pref.getBoolean("mudo", false) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         if (quer && som == null) { som = new Som((d, t) -> { Rede r = rede[0]; if (r != null) r.audio(d, t); }); som.ganho = (float) aj.num("ganho"); }
         else if (!quer && som != null) { som.parar(); som = null; }
     }
@@ -244,7 +261,7 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
         Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 200, 150, 200}, -1));
         ui.postDelayed(() -> { gigante.setVisibility(View.GONE); pintar(); }, 3500);
     }
-    private final Runnable batida = new Runnable() { @Override public void run() { mudou(); ui.postDelayed(this, 3000); } };
+    private final Runnable batida = new Runnable() { @Override public void run() { mudou(); ui.postDelayed(this, 1000); } };
 
     /** Algo mudou: atualiza a tela e avisa o computador, no máximo 8 vezes por segundo. */
     private void mudou() {
@@ -255,7 +272,7 @@ public final class Principal extends Activity implements SurfaceHolder.Callback 
     private void enviarEstado() {
         Rede r = rede[0]; if (r == null || !conectado) return;
         try {
-            JSONObject e = new JSONObject().put("s", aj.copia()).put("erro", motor.erro()).put("redeLenta", motor.redeLenta());
+            JSONObject e = new JSONObject().put("s", aj.copia()).put("erro", motor.erro()).put("redeLenta", motor.redeLenta()).put("atraso", r.atraso());
             if (motor.caps.length() > 0) e.put("caps", motor.caps); else return;
             Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (b != null) e.put("bat", b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, b.getIntExtra(BatteryManager.EXTRA_SCALE, 100))).put("carregando", b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0).put("temp", b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0);

@@ -22,7 +22,7 @@ function ajustar(v, rampa) {
 function despachar() { clearTimeout(timer); timer = 0; if (Object.keys(fila).length) cmd(filaVaga, { cmd: 'ajustar', v: fila }); fila = {}; }
 
 // ---- vídeo: um decodificador por câmera, reaproveitado nos monitores
-const cPv = $('#cPv').getContext('2d', { alpha: false }), cPg = $('#cPg').getContext('2d', { alpha: false });
+const cPv = $('#cPv').getContext('2d', { alpha: false, desynchronized: true }), cPg = $('#cPg').getContext('2d', { alpha: false, desynchronized: true });
 const tiras = [];
 function desenhar(ctx, f, lim) {
   const c = ctx.canvas, e = Math.min(1, lim / Math.max(f.displayWidth, f.displayHeight));
@@ -38,11 +38,11 @@ for (let n = 1; n <= 6; n++) {
     el('div', { className: 'tela' }, cv, vz, tag, rec, el('div', { className: 'vu' }, vu)), pe);
   d.onclick = () => previa(n); d.ondblclick = () => enviar({ op: 'cortar', vaga: n });
   $('#tiras').append(d);
-  const t = { d, vz, vu, rec, pe, sinal: false };
+  const t = { d, vz, vu, rec, pe, sinal: false, q: 0 };
   t.p = new Player(n, { audio: true, sinal: on => { t.sinal = on; pintar(); },
+    pausar: () => document.hidden,
     quadro: f => {
-      if (document.hidden) return;
-      desenhar(ctx, f, 640);
+      if (++t.q % 2) desenhar(ctx, f, 480); // miniatura na metade dos quadros: poupa o computador
       if (sel === n) desenhar(cPv, f, 1280);
       if (E?.programa === n) desenhar(cPg, f, 1280);
     } });
@@ -86,7 +86,7 @@ function pintar() {
     const nome = el('b', { textContent: c.nome || 'Câmera ' + n });
     if (!c.online) return t.pe.replaceChildren(nome);
     const fraca = c.estado && c.fps < (st.s?.fps || 30) * .8;
-    t.pe.replaceChildren(nome, el('span', { className: fraca ? 'ruim' : '', textContent: `${c.fps} fps` }), el('span', { textContent: `${(c.kbps / 1000).toFixed(1)} Mb/s` }),
+    t.pe.replaceChildren(nome, el('span', { className: fraca ? 'ruim' : '', textContent: `${c.fps} fps` }), el('span', { className: st.atraso > 250 ? 'ruim' : '', title: 'Da câmera do celular até este computador', textContent: st.atraso ? st.atraso + ' ms' : '' }), el('span', { textContent: `${(c.kbps / 1000).toFixed(1)} Mb/s` }),
       el('span', { className: st.bat < 20 && !st.carregando ? 'ruim' : '', textContent: st.bat == null ? '' : (st.carregando ? '⚡' : '') + st.bat + '%' }),
       el('span', { className: st.termico >= 2 ? 'ruim' : '', textContent: st.temp ? Math.round(st.temp) + '°C' : '' }));
   });
@@ -136,7 +136,7 @@ function painel() {
 function ajuda(c) {
   const r = [el('div', { className: 'boas' }, el('h2', { textContent: c?.conhecido ? `${c.nome} está desconectada` : 'Conecte um celular' }),
     (() => { const o = el('ol'); ['Instale o SeisCam.apk no celular e abra o app.', 'Deixe o celular na mesma rede Wi‑Fi deste computador. Com cabo USB, ligue a “Ancoragem USB” do Android.',
-      'O app encontra o computador sozinho. Se não encontrar, digite o endereço que aparece no topo.', 'Clique em Aceitar aqui no painel.'].forEach(t => o.append(el('li', { textContent: t }))); return o; })())];
+      'Pronto: ele entra sozinho, sem autorizar nada.'].forEach(t => o.append(el('li', { textContent: t }))); return o; })())];
   if (c?.conhecido && !c.online) r.push(el('button', { textContent: 'Liberar esta vaga', onclick: () => esquecer(c) }));
   return r;
 }
@@ -205,7 +205,7 @@ function montar(c, s, k) {
   if (k.luz) add(simNao('Lanterna', 'luz'));
 
   add(titulo('Vídeo'));
-  add(seg('Resolução', 'res', k.res.map(v => [v, v === 2160 ? '4K' : v + 'p']), { extra: v => ({ kbps: { 720: 5000, 1080: 9000, 2160: 25000 }[v] }) }));
+  add(seg('Resolução', 'res', k.res.map(v => [v, v === 2160 ? '4K' : v + 'p']), { extra: v => ({ kbps: { 720: 6000, 1080: 12000, 2160: 25000 }[v] }) }));
   add(seg('Quadros/s', 'fps', k.fps.map(v => [v, String(v)])));
   add(slider('Qualidade', 'kbps', 1000, 40000, 250, v => fNum(1)(v / 1000) + ' Mb/s', { log: true }));
   add(seg('Formato', 'vertical', [[false, 'Horizontal'], [true, 'Vertical']]));
@@ -302,6 +302,17 @@ $('#bGrade').onclick = e => { const g = $('#grade'); g.hidden = !g.hidden; e.tar
 $('#sAudio').onchange = e => { enviar({ op: 'audio', para: +e.target.value }); e.target.blur(); };
 $('#bRecAll').onclick = () => enviar({ op: 'gravar', ligar: !E.cams.some(c => c.gravando >= 0) });
 $('#bPasta').onclick = () => enviar({ op: 'pasta' });
+$('#bSeg').onclick = () => {
+  const d = $('#dUsar'), t = el('input', { type: 'checkbox', checked: !E.trancado, onchange: () => enviar({ op: 'trancar', ligar: !t.checked }) });
+  d.replaceChildren(el('h2', { textContent: 'Segurança' }),
+    el('label', { className: 'ln2' }, t, 'Celulares novos entram sozinhos'),
+    el('p', { className: 'nota', textContent: 'Depois que os seus celulares já entraram, desligue esta opção: eles continuam conectando sozinhos, e qualquer aparelho desconhecido passa a precisar do seu Aceitar.' }),
+    el('h3', { textContent: 'Código deste computador' }), el('p', {}, el('code', { className: 'cod', textContent: E.codigo })),
+    el('p', { className: 'nota', textContent: 'O mesmo código aparece no celular, em Conexão. Se for diferente, o celular está ligado a outro computador: toque em “Esquecer computador” no app.' }),
+    el('p', { className: 'nota', textContent: 'Vídeo, som e comandos vão criptografados (TLS). Este painel só abre neste computador.' }),
+    el('p', { style: 'text-align:right;margin-bottom:0' }, el('button', { textContent: 'Fechar', onclick: () => d.close() })));
+  d.showModal();
+};
 $('#bUsar').onclick = () => {
   const d = $('#dUsar'), url = (r, p) => { const u = `http://127.0.0.1:${location.port}/cam/${p}`; return el('div', { className: 'url' }, r, el('code', { textContent: u }), el('button', { className: 'peq', textContent: 'Copiar', onclick: async e => { await navigator.clipboard.writeText(u); e.target.textContent = 'Copiado'; } })); };
   const inst = el('button', { className: E.instalado ? '' : 'pri', textContent: E.instalado ? 'Reinstalar webcams' : 'Instalar webcams virtuais', disabled: !E.windows, onclick: () => { inst.disabled = true; inst.textContent = 'Aguardando o Windows…'; enviar({ op: 'instalar' }); d.close(); } });

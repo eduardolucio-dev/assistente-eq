@@ -2,12 +2,4 @@
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;object-fit:contain;display:block}canvas.off{visibility:hidden}</style>
 <canvas id="c" class="off" width="1920" height="1080"></canvas>
 <script src="/player.js"></script>
-<script>
-const n = location.pathname.split('/').pop(), c = document.getElementById('c'), x = c.getContext('2d', { alpha: false, desynchronized: true });
-if (new URLSearchParams(location.search).get('fundo') === 'transparente') document.documentElement.style.background = document.body.style.background = 'transparent';
-new Player(n === 'programa' ? 0 : +n, {
-  audio: new URLSearchParams(location.search).get('audio') !== '0',
-  quadro(f) { if (c.width !== f.displayWidth || c.height !== f.displayHeight) { c.width = f.displayWidth; c.height = f.displayHeight; } x.drawImage(f, 0, 0); },
-  sinal(on) { c.classList.toggle('off', !on); }
-});
-</script></html>
+<script src="/cam.js"></script></html>

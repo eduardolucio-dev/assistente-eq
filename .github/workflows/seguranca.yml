@@ -1,0 +1,37 @@
+# Confere o SeisCam a cada alteração e toda segunda-feira. Não usa ações de terceiros, segredos nem permissão de escrita.
+name: Segurança do SeisCam
+on:
+  push: { paths: ['seiscam/**', '.github/workflows/seguranca.yml'] }
+  pull_request: { paths: ['seiscam/**', '.github/workflows/seguranca.yml'] }
+  schedule: [{ cron: '17 9 * * 1' }]
+  workflow_dispatch:
+permissions: {}
+env:
+  GOTOOLCHAIN: go1.27.5
+jobs:
+  servidor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - name: Baixar o código
+        env: { REPO: '${{ github.repository }}', REV: '${{ github.sha }}' }
+        run: |
+          git init -q . && git fetch -q --depth 1 "https://github.com/$REPO" "$REV" && git checkout -q FETCH_HEAD
+      - name: Webcam virtual
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
+          seiscam/webcam-virtual/compilar.sh
+      - name: Integridade das bibliotecas
+        working-directory: seiscam/servidor
+        run: go mod verify && go mod tidy -diff
+      - name: Testes, com detector de corrida
+        working-directory: seiscam/servidor
+        run: go vet ./... && GOOS=windows go vet . && go test -race .
+      - name: Entradas aleatórias
+        working-directory: seiscam/servidor
+        run: for f in FuzzVideo FuzzPacote FuzzPainel FuzzGravacao; do go test -run '^$' -fuzz "^$f\$" -fuzztime 30s . ; done
+      - name: Falhas conhecidas
+        working-directory: seiscam/servidor
+        run: |
+          for so in linux windows; do GOOS= go install golang.org/x/vuln/cmd/govulncheck@v1.11.0; GOOS=$so "$(go env GOPATH)/bin/govulncheck" . ; done

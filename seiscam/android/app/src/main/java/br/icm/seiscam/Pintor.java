@@ -38,6 +38,8 @@ final class Pintor {
     private final float[] ganho = {1, 1, 1}, cor = {0, 1, 1};
     private long desvioNs;
     private boolean mostrar = true;
+    interface Porteiro { boolean passa(); }
+    volatile Porteiro porteiro = () -> true; // decide, antes de codificar, se a rede aguenta mais um quadro
 
     private static FloatBuffer buf(int n) { return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); }
 
@@ -125,7 +127,7 @@ final class Pintor {
             Matrix.multiplyMV(o, 0, m, 0, e, 0);
             uv.put(2 * i, o[0]); uv.put(2 * i + 1, o[1]);
         }
-        if (enc != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(dpy, enc, enc, ctx)) {
+        if (enc != EGL14.EGL_NO_SURFACE && porteiro.passa() && EGL14.eglMakeCurrent(dpy, enc, enc, ctx)) {
             pintar(0, 0, encW, encH);
             long pts = Math.max(ultimoPts + 1000, st.getTimestamp() - desvioNs); ultimoPts = pts;
             EGLExt.eglPresentationTimeANDROID(dpy, enc, pts);

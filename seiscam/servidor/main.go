@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var versao = "1.0.0"
+var versao = "1.1.0"
 
 func main() {
 	semJanela := flag.Bool("sem-janela", false, "só o servidor, sem abrir o painel")
@@ -62,16 +62,16 @@ func main() {
 		falhar(fmt.Sprintf("A porta %d está ocupada por outro programa.\n\n%v", portaCam, err))
 	}
 	c := novaCentral(*dados, *grav)
-	if u, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", portaLAN)); err == nil {
-		nome, _ := os.Hostname()
-		go descoberta(u, nome)
-	} else {
-		log.Print("busca automática indisponível: ", err)
+	if c.ident, err = abrirIdentidade(*dados); err != nil {
+		falhar("Não consegui preparar a chave de segurança deste computador.\n\n" + err.Error())
 	}
+	prioridade()
+	nome, _ := os.Hostname()
+	go c.descoberta(limpar(nome, 40))
 	go c.laco()
 	go c.ouvirCelulares(lan)
 	go c.ouvirWebcams(cam)
-	srv := &http.Server{Handler: c.rotas(), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: c.rotas(), ReadHeaderTimeout: 5 * time.Second, MaxHeaderBytes: 16 << 10}
 	go srv.Serve(web)
 	log.Print("SeisCam ", versao, " em ", url)
 

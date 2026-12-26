@@ -299,7 +299,7 @@ func (c *Central) gravar(n int, ligar bool) string {
 		c.mu.Unlock()
 		return "Não consegui criar a pasta de gravações: " + err.Error()
 	}
-	g.s = c.inscrever(n, true)
+	g.s = c.inscreverFila(n, true, 800) // o disco pode engasgar sem perder quadros
 	g.erro = func(m string) {
 		c.mu.Lock()
 		if v.gravador == g {
@@ -365,7 +365,7 @@ func (g *Gravador) laco(c *Central, nome string) {
 					q.Write(n)
 				}
 			}
-			if ehChave(p) && len(sps) > 3 && pps != nil {
+			if ehChave(p) && len(sps) > 3 && len(sps) < 1<<16 && pps != nil && len(pps) < 1<<16 {
 				// Resolução ou codificador mudou, ou o celular reiniciou o relógio: novo arquivo.
 				if m != nil && (!bytes.Equal(m.param, append(append([]byte{}, sps...), pps...)) || ptsDe(p) < m.base+uint64(m.ultimoV)*1000) {
 					fechar()

@@ -1,0 +1,7 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /seiscam/servidor
+    schedule: { interval: weekly }
+# O app Android não tem bibliotecas. As ferramentas de compilação dele são conferidas por soma em
+# seiscam/android/gradle/verification-metadata.xml e atualizadas à mão.

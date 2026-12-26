@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"strings"
@@ -59,27 +61,51 @@ func limpar(s string, max int) string {
 }
 
 func (c *Central) ouvirCelulares(l net.Listener) {
-	vagas := make(chan struct{}, 32) // limite de conexões simultâneas
 	for {
 		con, err := l.Accept()
 		if err != nil {
-			return
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+			continue
 		}
-		select {
-		case vagas <- struct{}{}:
-			go func() { defer func() { <-vagas }(); c.atender(con) }()
-		default:
-			con.Close()
-		}
+		go c.receber(con)
 	}
 }
 
-func (c *Central) atender(con net.Conn) {
+// receber confere a origem e os limites e abre a camada segura.
+func (c *Central) receber(con net.Conn) {
 	defer con.Close()
+	if !redeLocal(con.RemoteAddr()) {
+		return
+	}
+	select {
+	case c.conexoes <- struct{}{}:
+		defer func() { <-c.conexoes }()
+	default:
+		return
+	}
+	ip, _, _ := net.SplitHostPort(con.RemoteAddr().String())
+	if !c.porIP.entrar(ip) {
+		return
+	}
+	defer c.porIP.sair(ip)
 	if t, ok := con.(*net.TCPConn); ok {
 		t.SetNoDelay(true)
 		t.SetReadBuffer(1 << 20)
 	}
+	con.SetDeadline(time.Now().Add(5 * time.Second))
+	seguro := tls.Server(con, c.ident.cfg)
+	if err := seguro.Handshake(); err != nil {
+		return
+	}
+	con.SetDeadline(time.Time{})
+	c.atender(seguro)
+}
+
+func (c *Central) atender(con net.Conn) {
+	defer con.Close()
 	con.SetReadDeadline(time.Now().Add(5 * time.Second))
 	p, err := lerPacote(con, 4096)
 	if err != nil || p[0] != tOla {
@@ -87,7 +113,7 @@ func (c *Central) atender(con net.Conn) {
 	}
 	ip, _, _ := net.SplitHostPort(con.RemoteAddr().String())
 	t := &Celular{c: c, con: con, ip: ip, saida: make(chan []byte, 256), fim: make(chan struct{})}
-	if json.Unmarshal(p[1:], &t.ola) != nil || t.ola.Proto != 1 || len(t.ola.Segredo) < 32 {
+	if json.Unmarshal(p[1:], &t.ola) != nil || t.ola.Proto != 2 || len(t.ola.Segredo) < 32 {
 		escreverPacote(con, pacoteJSON(tComando, map[string]any{"cmd": "versao"}))
 		return
 	}
@@ -129,9 +155,16 @@ func (c *Central) atender(con net.Conn) {
 		}
 		switch p[0] {
 		case tVideo, tAudio:
-			if midiaValida(p) {
-				c.publicar(t, p)
+			if !midiaValida(p) {
+				break
 			}
+			if p[0] == tVideo { // o celular mede o atraso real por esta resposta
+				t.enviar(append([]byte{tRecebi}, p[1:9]...))
+				if ehChave(p) {
+					p = adiantar(p)
+				}
+			}
+			c.publicar(t, p)
 		case tEstado:
 			if len(p) < 64<<10 && json.Valid(p[1:]) {
 				c.mu.Lock()
@@ -157,21 +190,6 @@ func max64(a, b int64) int64 {
 	return b
 }
 
-// descoberta responde aos celulares que procuram o servidor na rede.
-func descoberta(u net.PacketConn, nome string) {
-	b := make([]byte, 512)
-	resp := append([]byte("SEISCAM!"), pacoteJSON(0, map[string]any{"nome": nome, "porta": portaLAN})[1:]...)
-	for {
-		n, de, err := u.ReadFrom(b)
-		if err != nil {
-			return
-		}
-		if string(b[:n]) == "SEISCAM?1" {
-			u.WriteTo(resp, de)
-		}
-	}
-}
-
 // ouvirWebcams atende as webcams virtuais (uma conexão por programa que abriu a câmera).
 func (c *Central) ouvirWebcams(l net.Listener) {
 	for {
@@ -181,6 +199,10 @@ func (c *Central) ouvirWebcams(l net.Listener) {
 		}
 		go func() {
 			defer con.Close()
+			if t, ok := con.(*net.TCPConn); ok {
+				t.SetNoDelay(true)
+				t.SetWriteBuffer(256 << 10) // pequeno: atraso não se esconde no sistema
+			}
 			var id [1]byte
 			con.SetReadDeadline(time.Now().Add(3 * time.Second))
 			if _, err := con.Read(id[:]); err != nil || id[0] > nVagas {

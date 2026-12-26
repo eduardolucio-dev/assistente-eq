@@ -1,0 +1,123 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:e0d5fee7-cf45-401d-842f-c85e736180b8",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-26T00:00:00Z",
+  "component": {
+   "type": "application",
+   "bom-ref": "seiscam",
+   "name": "SeisCam",
+   "version": "1.1.0"
+  }
+ },
+ "components": [
+  {
+   "type": "library",
+   "bom-ref": "pkg:golang/github.com/coder/websocket@v1.8.17",
+   "name": "github.com/coder/websocket",
+   "version": "v1.8.17",
+   "purl": "pkg:golang/github.com/coder/websocket@v1.8.17",
+   "licenses": [
+    {
+     "license": {
+      "id": "ISC"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "go.sum",
+     "value": "h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU="
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:golang/github.com/jchv/go-webview2@v0.0.0-20260205173254-56598839c808",
+   "name": "github.com/jchv/go-webview2",
+   "version": "v0.0.0-20260205173254-56598839c808",
+   "purl": "pkg:golang/github.com/jchv/go-webview2@v0.0.0-20260205173254-56598839c808",
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "go.sum",
+     "value": "h1:ftnsTqIUH57XQEF+PnXX9++nlHCzdkuB5zbWyMMruZo="
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:golang/github.com/jchv/go-winloader@v0.0.0-20250406163304-c1995be93bd1",
+   "name": "github.com/jchv/go-winloader",
+   "version": "v0.0.0-20250406163304-c1995be93bd1",
+   "purl": "pkg:golang/github.com/jchv/go-winloader@v0.0.0-20250406163304-c1995be93bd1",
+   "licenses": [
+    {
+     "license": {
+      "id": "ISC"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "go.sum",
+     "value": "h1:njuLRcjAuMKr7kI3D85AXWkw6/+v9PwtV6M6o11sWHQ="
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:golang/golang.org/x/sys@v0.51.0",
+   "name": "golang.org/x/sys",
+   "version": "v0.51.0",
+   "purl": "pkg:golang/golang.org/x/sys@v0.51.0",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "go.sum",
+     "value": "h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s="
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "pkg:golang/stdlib@1.27.5",
+   "name": "stdlib",
+   "version": "1.27.5",
+   "purl": "pkg:golang/stdlib@1.27.5",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "seiscam",
+   "dependsOn": [
+    "pkg:golang/github.com/coder/websocket@v1.8.17",
+    "pkg:golang/github.com/jchv/go-webview2@v0.0.0-20260205173254-56598839c808",
+    "pkg:golang/github.com/jchv/go-winloader@v0.0.0-20250406163304-c1995be93bd1",
+    "pkg:golang/golang.org/x/sys@v0.51.0",
+    "pkg:golang/stdlib@1.27.5"
+   ]
+  }
+ ]
+}

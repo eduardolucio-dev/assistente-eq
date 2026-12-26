@@ -14,6 +14,8 @@
 #include <mftransform.h>
 #include <mferror.h>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -189,7 +191,7 @@ class Decodificador {
   bool abrir() {
     if (t) return true;
     if (!dll) {
-      dll = LoadLibraryW(L"mfplat.dll");
+      dll = LoadLibraryExW(L"mfplat.dll", nullptr, 0x800 /* LOAD_LIBRARY_SEARCH_SYSTEM32 */);
       if (!dll) return false;
       pStart = (PStartup)(void*)GetProcAddress(dll, "MFStartup"); pStop = (PShutdown)(void*)GetProcAddress(dll, "MFShutdown");
       pMT = (PMediaType)(void*)GetProcAddress(dll, "MFCreateMediaType"); pSample = (PSample)(void*)GetProcAddress(dll, "MFCreateSample");
@@ -233,6 +235,7 @@ class Decodificador {
 class Receptor {
   int cam; std::atomic<bool> parar{false}; std::thread th;
   std::mutex mx; Quadro atual, vazio; bool temSinal = false; ULONGLONG visto = 0;
+  std::condition_variable cv; uint64_t serie = 0;
   std::mutex mxs; SOCKET sk = INVALID_SOCKET;
 
   bool ler(SOCKET s, uint8_t* p, size_t n) {
@@ -245,7 +248,7 @@ class Receptor {
     while (!parar) {
       uint8_t h[4]; if (!ler(s, h, 4)) return;
       uint32_t n = (uint32_t)h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3];
-      if (n < 1 || n > 16u << 20) return;
+      if (n < 1 || n > 8u << 20) return;
       b.resize(n); if (!ler(s, b.data(), n)) return;
       if (b[0] == 6) { std::lock_guard<std::mutex> g(mx); temSinal = false; esperaChave = true; continue; }
       if (b[0] != 3 || n < 11) continue;
@@ -254,7 +257,7 @@ class Receptor {
       if (!dec.abrir()) { esperaChave = true; Sleep(200); continue; }
       esperaChave = false;
       if (!dec.decodificar(b.data() + 10, n - 10, pts * 10, [&](Quadro& q) {
-            std::lock_guard<std::mutex> g(mx); std::swap(atual, q); temSinal = true; visto = GetTickCount64(); })) {
+            std::lock_guard<std::mutex> g(mx); std::swap(atual, q); temSinal = true; visto = GetTickCount64(); serie++; cv.notify_all(); })) {
         dec.fechar(); esperaChave = true;
       }
     }
@@ -269,6 +272,7 @@ class Receptor {
           sockaddr_in a = {}; a.sin_family = AF_INET; a.sin_port = htons(PORTA); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
           { std::lock_guard<std::mutex> g(mxs); sk = s; }
           if (!parar && connect(s, (sockaddr*)&a, sizeof a) == 0) {
+            int fila = 256 << 10; setsockopt(s, SOL_SOCKET, SO_RCVBUF, (char*)&fila, sizeof fila);
             int um = 1; setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char*)&um, sizeof um);
             sessao(s, dec);
           }
@@ -288,6 +292,12 @@ class Receptor {
     parar = true;
     { std::lock_guard<std::mutex> g(mxs); if (sk != INVALID_SOCKET) shutdown(sk, SD_BOTH); }
     th.join();
+  }
+  // Espera a imagem nova chegar (ou o prazo vencer), para entregá-la na hora e não na próxima batida do relógio.
+  void esperar(uint64_t& vista, int ms) {
+    std::unique_lock<std::mutex> g(mx);
+    cv.wait_for(g, std::chrono::milliseconds(ms), [&] { return serie != vista; });
+    vista = serie;
   }
   void quadro(int w, int h, std::vector<uint8_t>& out) {
     std::lock_guard<std::mutex> g(mx);
@@ -561,15 +571,18 @@ void Pino::transmitir() {
   timeBeginPeriod(1);
   { Receptor rx(f->cam); Saida s; lerMT(mt, s);
     std::vector<uint8_t> nv; LARGE_INTEGER fr, t0, t; QueryPerformanceFrequency(&fr);
-    bool rodando = false, primeiro = true; LONGLONG n = 0, base = 0, ultimo = -1;
+    bool rodando = false, primeiro = true; LONGLONG base = 0, ultimo = -1, anterior = 0; uint64_t vista = 0;
+    auto passado = [&] { QueryPerformanceCounter(&t); return (LONGLONG)((double)(t.QuadPart - t0.QuadPart) * 1e7 / fr.QuadPart); };
     while (!parar) {
       if (f->estado != State_Running) { rodando = false; Sleep(5); continue; }
-      if (!rodando) { rodando = true; n = 0; ultimo = -1; QueryPerformanceCounter(&t0); base = f->agora(); if (base < 0) base = 0; }
-      QueryPerformanceCounter(&t);
-      LONGLONG passou = (LONGLONG)((double)(t.QuadPart - t0.QuadPart) * 1e7 / fr.QuadPart), alvo = n * s.dur;
-      if (passou < alvo) { DWORD ms = (DWORD)((alvo - passou) / 10000); Sleep(ms > 50 ? 50 : ms ? ms : 1); continue; }
-      if (passou - alvo > s.dur * 4) n = passou / s.dur;  // atrasou: pula quadros em vez de acumular latência
-      n++;
+      if (!rodando) { rodando = true; ultimo = -1; QueryPerformanceCounter(&t0); anterior = -s.dur; base = f->agora(); if (base < 0) base = 0; }
+      // Nunca mais rápido que o combinado com o programa; sem imagem nova, repete a última.
+      LONGLONG falta = s.dur * 6 / 10 - (passado() - anterior);
+      if (falta > 0) { Sleep((DWORD)(falta / 10000 + 1)); continue; }
+      LONGLONG prazo = s.dur * 3 / 2 - (passado() - anterior);
+      if (prazo > 0) rx.esperar(vista, (int)(prazo / 10000 + 1));
+      if (parar) break;
+      LONGLONG passou = passado(); anterior = passou;
       IMediaSample* a = nullptr;
       if (FAILED(aloc->GetBuffer(&a, nullptr, nullptr, 0))) { Sleep(5); continue; }
       AM_MEDIA_TYPE* m = nullptr;

@@ -4,7 +4,7 @@ def chave = System.getenv('SEISCAM_KEYSTORE')
 android {
     namespace 'br.icm.seiscam'
     compileSdk 35
-    defaultConfig { applicationId 'br.icm.seiscam'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    defaultConfig { applicationId 'br.icm.seiscam'; minSdk 26; targetSdk 35; versionCode 2; versionName '1.1.0' }
     signingConfigs { if (chave) { propria { storeFile file(chave); storePassword System.getenv('SEISCAM_SENHA'); keyAlias 'seiscam'; keyPassword System.getenv('SEISCAM_SENHA') } } }
     buildTypes { release { minifyEnabled false; signingConfig chave ? signingConfigs.propria : signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

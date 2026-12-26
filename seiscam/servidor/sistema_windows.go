@@ -38,6 +38,45 @@ var (
 	shell32  = windows.NewLazySystemDLL("shell32.dll")
 )
 
+func init() { // DLLs só da pasta do Windows, nunca da pasta de onde o programa foi aberto
+	windows.SetDefaultDllDirectories(windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+}
+
+// prioridade evita que a imagem engasgue quando o OBS ou o Estúdio ocupam o processador.
+func prioridade() {
+	windows.SetPriorityClass(windows.CurrentProcess(), windows.ABOVE_NORMAL_PRIORITY_CLASS)
+}
+
+// proteger cifra com a conta do Windows (DPAPI): copiado para outro computador, o arquivo não abre.
+func proteger(b []byte) ([]byte, error) {
+	var out windows.DataBlob
+	if err := windows.CryptProtectData(&windows.DataBlob{Size: uint32(len(b)), Data: &b[0]}, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return nil, err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return append([]byte{}, unsafe.Slice(out.Data, out.Size)...), nil
+}
+func desproteger(b []byte) ([]byte, error) {
+	if len(b) == 0 {
+		return nil, errors.New("arquivo vazio")
+	}
+	var out windows.DataBlob
+	if err := windows.CryptUnprotectData(&windows.DataBlob{Size: uint32(len(b)), Data: &b[0]}, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return nil, err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return append([]byte{}, unsafe.Slice(out.Data, out.Size)...), nil
+}
+
+// doWindows devolve o caminho completo de um programa do sistema, para nunca abrir um impostor.
+func doWindows(p ...string) string {
+	win, err := windows.GetSystemWindowsDirectory()
+	if err != nil {
+		win = `C:\Windows`
+	}
+	return filepath.Join(append([]string{win}, p...)...)
+}
+
 func caixa(texto string, tipo uintptr) uintptr {
 	t, _ := windows.UTF16PtrFromString(texto)
 	c, _ := windows.UTF16PtrFromString("SeisCam")
@@ -124,7 +163,7 @@ func elevado(exe, args string) error {
 	return nil
 }
 
-func arqLog() string { return filepath.Join(os.TempDir(), "SeisCam-instalacao.txt") }
+func arqLog() string { return filepath.Join(pastaInstalacao(), "instalacao.txt") }
 
 func rodar(nome string, args ...string) error {
 	c := exec.Command(nome, args...)
@@ -153,6 +192,7 @@ func acaoElevada(acao string) int {
 		}
 		return 1
 	}
+	os.MkdirAll(pastaInstalacao(), 0o755)
 	if f, err := os.Create(arqLog()); err == nil {
 		defer f.Close()
 		log.SetOutput(f)
@@ -160,9 +200,8 @@ func acaoElevada(acao string) int {
 	dir := pastaInstalacao()
 	exe := filepath.Join(dir, "SeisCam.exe")
 	d64, d32 := filepath.Join(dir, "seiscam64.dll"), filepath.Join(dir, "seiscam32.dll")
-	win, _ := windows.GetSystemWindowsDirectory()
-	reg64, reg32 := filepath.Join(win, "System32", "regsvr32.exe"), filepath.Join(win, "SysWOW64", "regsvr32.exe")
-	netsh := filepath.Join(win, "System32", "netsh.exe")
+	reg64, reg32 := doWindows("System32", "regsvr32.exe"), doWindows("SysWOW64", "regsvr32.exe")
+	netsh := doWindows("System32", "netsh.exe")
 	menu, _ := windows.KnownFolderPath(windows.FOLDERID_CommonPrograms, 0)
 	atalho := filepath.Join(menu, "SeisCam.lnk")
 
@@ -199,11 +238,11 @@ func acaoElevada(acao string) int {
 			return 5
 		}
 		rodar(netsh, "advfirewall", "firewall", "delete", "rule", "name="+regraFw)
-		for _, prog := range []string{exe, eu} { // o instalado e o que está aberto agora
-			for _, proto := range []string{"TCP", "UDP"} {
-				rodar(netsh, "advfirewall", "firewall", "add", "rule", "name="+regraFw, "dir=in", "action=allow",
-					"program="+prog, "protocol="+proto, fmt.Sprintf("localport=%d", portaLAN), "remoteip=localsubnet", "profile=any")
-			}
+		// Só o programa instalado, cuja pasta exige administrador para ser alterada. Os demais casos
+		// não precisam de regra: o computador é quem liga para o celular.
+		for _, proto := range []string{"TCP", "UDP"} {
+			rodar(netsh, "advfirewall", "firewall", "add", "rule", "name="+regraFw, "dir=in", "action=allow",
+				"program="+exe, "protocol="+proto, fmt.Sprintf("localport=%d", portaLAN), "remoteip=localsubnet", "profile=any")
 		}
 		if err := criarAtalho(atalho, exe); err != nil {
 			log.Print("atalho: ", err)
@@ -249,16 +288,21 @@ func mesmoArquivo(a, b string) bool {
 }
 
 func criarAtalho(lnk, alvo string) error {
-	c := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+	c := exec.Command(doWindows("System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command",
 		"$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:SC_LNK);$s.TargetPath=$env:SC_ALVO;$s.Save()")
-	c.Env = append(os.Environ(), "SC_LNK="+lnk, "SC_ALVO="+alvo)
+	// Ambiente mínimo: este processo é administrador, e variáveis do usuário (PSModulePath, COR_PROFILER)
+	// poderiam fazê-lo carregar código de outro programa.
+	win := doWindows()
+	c.Env = []string{"SystemRoot=" + win, "windir=" + win, "SystemDrive=" + filepath.VolumeName(win), "PATH=" + doWindows("System32"),
+		"PSModulePath=" + doWindows("System32", "WindowsPowerShell", "v1.0", "Modules"), "TEMP=" + doWindows("Temp"), "TMP=" + doWindows("Temp"),
+		"SC_LNK=" + lnk, "SC_ALVO=" + alvo}
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return c.Run()
 }
 
 func abrirPasta(p string) {
 	os.MkdirAll(p, 0o755)
-	exec.Command("explorer.exe", p).Start()
+	exec.Command(doWindows("explorer.exe"), p).Start()
 }
 
 func manterAcordado(sim bool) {
@@ -280,7 +324,7 @@ func abrirJanela(url string) {
 		return
 	}
 	// Sem WebView2: usa o navegador e mantém o servidor aberto por uma caixa de aviso.
-	if rodar("rundll32", "url.dll,FileProtocolHandler", url) == nil {
+	if rodar(doWindows("System32", "rundll32.exe"), "url.dll,FileProtocolHandler", url) == nil {
 		caixa("O painel do SeisCam abriu no navegador:\n"+url+"\n\nDeixe esta janela aberta enquanto usar as câmeras. Clique em OK para encerrar.", 0x40)
 		return
 	}
