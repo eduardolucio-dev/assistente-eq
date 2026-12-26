@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>SeisCam</title>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%237c3aed'/><circle cx='12' cy='12' r='5' fill='none' stroke='white' stroke-width='2.4'/></svg>">
+</head>
+<body>
+<header>
+  <div class="marca"><i></i>Seis<b>Cam</b></div>
+  <div id="ende" class="ende" title="Se o celular não achar o computador sozinho, digite este endereço no app"></div>
+  <span class="flex"></span>
+  <button id="bRecAll"><i class="pt"></i>Gravar todas</button>
+  <button id="bPasta">Gravações</button>
+  <button id="bUsar" class="pri">Usar no OBS e no Estúdio</button>
+  <time id="hora"></time>
+</header>
+
+<div id="pend"></div>
+
+<main>
+  <section class="palco">
+    <div class="monitores">
+      <figure class="mon pv"><figcaption>PRÉVIA <span id="pvNome"></span></figcaption>
+        <canvas id="cPv" width="960" height="540"></canvas><div class="vazio" id="vPv">Sem sinal</div><div class="mira" id="mira"></div>
+        <div class="grade" id="grade" hidden></div>
+        <div class="dica">Clique para focar · arraste para enquadrar · roda do mouse para o zoom</div>
+      </figure>
+      <div class="corte">
+        <button id="bCut" title="Espaço ou Enter">CORTAR</button>
+        <button id="bGrade" class="peq" aria-pressed="false">Grade</button>
+        <button id="bPreto" class="peq" title="Tira a câmera do Programa">Preto</button>
+        <label class="peq">Áudio do Programa<select id="sAudio"></select></label>
+      </div>
+      <figure class="mon pg"><figcaption>PROGRAMA <span id="pgNome"></span></figcaption>
+        <canvas id="cPg" width="960" height="540"></canvas><div class="vazio" id="vPg">Nenhuma câmera no ar</div></figure>
+    </div>
+    <div class="tiras" id="tiras"></div>
+  </section>
+  <aside id="painel"></aside>
+</main>
+
+<dialog id="dUsar"></dialog>
+<div id="avisos" role="status"></div>
+<script src="/player.js"></script><script src="/painel.js"></script>
+</body></html>
