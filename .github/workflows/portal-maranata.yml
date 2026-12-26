@@ -66,5 +66,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: github/codeql-action/init@v3
-        with: { languages: java-kotlin, build-mode: none, queries: security-extended }
+        with: { languages: java-kotlin, build-mode: manual, queries: security-extended }
+      - name: Compilação observada pelo CodeQL
+        run: ./gradlew --no-daemon --console=plain :app:compileReleaseKotlin
       - uses: github/codeql-action/analyze@v3
