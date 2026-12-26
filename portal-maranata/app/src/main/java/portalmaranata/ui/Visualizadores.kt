@@ -40,38 +40,74 @@ import portalmaranata.web.limparNavegador
 
 @Composable
 fun TelaNavegador(vm: PortalViewModel, acoes: Acoes, t: Tela.Navegador) {
+    BackHandler(vm.pilha.lastOrNull() === t) { vm.voltar() }
+    Pagina(t.titulo, vm::voltar) { espaco ->
+        PainelWeb(vm, acoes, t.titulo, t.url, vm.pilha.lastOrNull() === t, Modifier.padding(espaco))
+    }
+}
+
+/** Só uma página do portal fica viva por vez: ao sair, os dados de navegação são apagados para todas. */
+@Composable
+fun PainelWeb(vm: PortalViewModel, acoes: Acoes, titulo: String, url: String, naFrente: Boolean, modifier: Modifier = Modifier) {
+    var caiu by remember { mutableStateOf(false) }
+    if (caiu) Aviso("A página do portal parou de responder.", "Tentar de novo") { caiu = false }
+    else PaginaViva(vm, acoes, titulo, url, naFrente, modifier) { caiu = true }
+}
+
+@Composable
+private fun PaginaViva(
+    vm: PortalViewModel, acoes: Acoes, titulo: String, url: String, naFrente: Boolean, modifier: Modifier, aoCair: () -> Unit,
+) {
     val atividade = LocalActivity.current ?: return
     val escopo = rememberCoroutineScope()
     var carregando by remember { mutableStateOf(true) }
+    var temVolta by remember { mutableStateOf(false) }
     var externo by remember { mutableStateOf<String?>(null) }
     val bloqueados = remember { mutableStateListOf<String>() }
     val web: WebView = remember {
-        NavegadorSeguro(
-            aoCarregar = { carregando = it },
+        lateinit var criado: WebView
+        criado = NavegadorSeguro(
+            aoCarregar = { carregando = it; temVolta = criado.canGoBack() },
             aoBloquear = { if (it !in bloqueados) bloqueados.add(it) },
             aoAbrirExterno = { externo = it },
-            aoBaixar = { url ->
+            aoBaixar = { endereco ->
                 escopo.launch {
                     carregando = true
-                    try { vm.abrir(Tela.VerDocumento(vm.documentos.baixar(url))) } catch (e: ErroPortal) { vm.aviso = e.message } finally { carregando = false }
+                    try { vm.abrir(Tela.VerDocumento(vm.documentos.baixar(endereco))) } catch (e: ErroPortal) { vm.aviso = e.message } finally { carregando = false }
                 }
             },
-        ).criar(atividade, vm.cliente.sessao?.original).apply { loadUrl(t.url) }
+            aoCair = aoCair,
+        ).criar(atividade, vm.cliente.sessao?.original)
+        criado.apply { loadUrl(url) }
     }
     DisposableEffect(Unit) { onDispose { web.stopLoading(); web.destroy(); limparNavegador(atividade) } }
-    BackHandler(vm.pilha.lastOrNull() === t) { if (web.canGoBack()) web.goBack() else vm.voltar() }
-    Pagina(t.titulo, vm::voltar) { espaco ->
-        Column(Modifier.padding(espaco)) {
-            if (carregando) LinearProgressIndicator(Modifier.fillMaxWidth())
-            AndroidView({ web }, Modifier.weight(1f).fillMaxWidth())
-            if (bloqueados.isNotEmpty()) Text(
-                "Bloqueado por segurança: ${bloqueados.joinToString()}", Modifier.fillMaxWidth().padding(10.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    BackHandler(naFrente && temVolta) { web.goBack() }
+    Column(modifier) {
+        if (carregando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        AndroidView({ web }, Modifier.weight(1f).fillMaxWidth())
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween) {
+            TextButton({ web.goBack() }, enabled = temVolta) { Text("Página anterior") }
+            TextButton({
+                web.evaluateJavascript(TEXTO_DA_PAGINA) { r ->
+                    val texto = textoDoScript(r)
+                    if (texto.isEmpty()) vm.aviso = "Não há texto para compartilhar nesta página." else acoes.compartilharTexto(titulo, texto)
+                }
+            }, enabled = !carregando) { Icon(Icons.Default.Share, null, Modifier.padding(end = 8.dp)); Text("Compartilhar texto") }
         }
+        if (bloqueados.isNotEmpty()) Text(
+            "Bloqueado por segurança: ${bloqueados.joinToString()}", Modifier.fillMaxWidth().padding(10.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     externo?.let { ConfirmarSaida(it, { externo = null }, acoes.abrirSite) }
 }
+
+/** Envia só o trecho selecionado, se houver; senão, o texto visível da página. */
+private const val TEXTO_DA_PAGINA = "(String(window.getSelection())||document.body.innerText||'').trim().slice(0,50000)"
+
+/** O WebView devolve o resultado como um valor JSON. */
+fun textoDoScript(resultado: String?): String =
+    runCatching { org.json.JSONArray("[$resultado]").opt(0) as? String }.getOrNull().orEmpty().trim()
 
 /** O PdfRenderer só aceita uma página aberta por vez; o cadeado garante isso e o fechamento limpo. */
 private class LeitorPdf(d: Documento) {

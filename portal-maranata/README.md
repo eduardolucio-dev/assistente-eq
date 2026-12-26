@@ -3,7 +3,8 @@
 Aplicativo independente para usar o [Portal ICM](https://portal.presbiterio.org.br/v2/#/login) no celular.
 Não é um produto oficial da Igreja Cristã Maranata.
 
-- **Comunicados:** separados em comunicados, reuniões e notícias; leitura e compartilhamento dentro do app.
+- **Comunicados:** o painel do módulo Secretários abre primeiro. Os demais ficam separados em comunicados, reuniões e notícias, com
+  leitura e compartilhamento dentro do app.
 - **Igreja:** dados, censo, obreiros, pastores e secretários; busca de membros por região, área e polo.
 - **Grupos de assistência:** membros, funções e seminários; criar grupo, trocar responsável e desativar.
 - **Módulos:** os demais abrem num navegador interno que só acessa o domínio da igreja.

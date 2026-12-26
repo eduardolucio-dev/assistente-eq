@@ -13,10 +13,13 @@ data class Modulo(
     val id: Int, val nome: String, val descricao: String, val versao: Int, val v2Ativo: Boolean,
     val urlV2: String, val pendente: Boolean,
 ) {
+    /** Módulo cujo painel reúne os comunicados às secretarias. O 28 é "Apoio Secretaria", de transmissões. */
+    val eSecretarios get() = id != 28 && SECRETARIOS.containsMatchIn(nome)
     val pareceComunicado get() = PALAVRAS.containsMatchIn("$nome $descricao")
 
     companion object {
         private val PALAVRAS = Regex("comunicad|circular|informativ|aviso|boletim|mensage", RegexOption.IGNORE_CASE)
+        private val SECRETARIOS = Regex("secret[aá]ri[oa]", RegexOption.IGNORE_CASE)
         const val SGI = 2
 
         fun de(o: JSONObject) = Modulo(

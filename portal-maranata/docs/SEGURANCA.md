@@ -1,6 +1,6 @@
 # Segurança do Portal Maranata
 
-Auditoria de 26/12/2026, versão 1.0.0. Todo item "testado" pode ser repetido com os comandos do final.
+Auditoria de 26/12/2026, versão 1.1.0. Todo item "testado" pode ser repetido com os comandos do final.
 
 ## O que o app promete, e o que não promete
 
@@ -32,7 +32,7 @@ SMS ou telefone. Sem anúncios, sem rastreadores e sem servidor intermediário.
 
 | Verificação | Resultado |
 |---|---|
-| Testes automáticos | 29 de 29, mais 4 de 4 no emulador Android 14 |
+| Testes automáticos | 30 de 30, mais 5 de 6 no emulador Android 14 (ver limite 9) |
 | Android Lint (regras de segurança como erro) | 0 erros, 5 avisos, nenhum de segurança |
 | ClamAV, 3,6 milhões de assinaturas, no APK final | 0 infecções (o detector acusou o arquivo de teste EICAR) |
 | Banco OSV, 120 dependências do APK | 0 vulnerabilidades conhecidas (o detector acusou uma versão antiga de propósito) |
@@ -44,13 +44,16 @@ SMS ou telefone. Sem anúncios, sem rastreadores e sem servidor intermediário.
    qualquer código, exceto `000000`, é aceito. Use uma senha exclusiva e forte.
 2. **O site do portal carrega a biblioteca `axios` de um CDN externo sem conferir a integridade.** Se o CDN fosse
    invadido, o site também seria. O navegador interno deste app bloqueia esse CDN; o Chrome, não.
-3. Ao abrir um módulo no navegador interno, a sessão fica no armazenamento privado do WebView até a tela fechar.
+3. Com um módulo ou o painel Secretários aberto, a sessão fica no armazenamento privado do WebView até você sair dele.
 4. A API não é documentada. Os endereços e campos foram lidos do código público do site e podem mudar.
 5. Detecção de root e conferência de assinatura podem ser removidas por quem reescrever o app. Instale só o arquivo
    original.
 6. Os pins valem até 31/01/2028. Depois disso o Android volta à validação comum de certificados.
 7. PDFs são abertos pelo componente do próprio Android. Mantenha o sistema atualizado.
 8. Esta foi uma autoavaliação. Não substitui um teste de invasão feito por terceiros.
+9. O portal dentro do navegador interno não foi visto funcionando: o WebView antigo do emulador (versão 113) quebra ao
+   abrir o site, inclusive fora deste app. Falta rodar `PainelTest` num celular.
+10. O módulo Secretários só existe depois do login e não foi testado com uma conta real.
 
 ## Como repetir
 

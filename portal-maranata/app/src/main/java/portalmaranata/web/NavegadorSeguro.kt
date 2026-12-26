@@ -43,6 +43,7 @@ class NavegadorSeguro(
     private val aoBloquear: (host: String) -> Unit,
     private val aoAbrirExterno: (url: String) -> Unit,
     private val aoBaixar: (url: String) -> Unit,
+    private val aoCair: () -> Unit,
 ) {
     // JavaScript é indispensável (o portal é uma aplicação Angular). Em troca, só o domínio da igreja
     // carrega páginas, não existe ponte JavaScript->app e nenhum arquivo do aparelho é acessível.
@@ -101,8 +102,7 @@ class NavegadorSeguro(
             // onReceivedSslError não é sobrescrito de propósito: o padrão é cancelar a conexão.
 
             override fun onRenderProcessGone(view: WebView, detalhe: RenderProcessGoneDetail): Boolean {
-                view.destroy()
-                aoCarregar(false)
+                aoCair() // quem criou descarta este WebView; sem o "true" o app inteiro fecharia
                 return true
             }
         }

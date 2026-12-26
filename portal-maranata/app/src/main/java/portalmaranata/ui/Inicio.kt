@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +65,7 @@ fun Raiz(vm: PortalViewModel, acoes: Acoes) = Surface(Modifier.fillMaxSize(), co
 
 @Composable
 private fun Conteudo(vm: PortalViewModel, acoes: Acoes, t: Tela) = when (t) {
-    Tela.Inicio -> TelaInicio(vm)
+    Tela.Inicio -> TelaInicio(vm, acoes)
     is Tela.LerComunicado -> TelaComunicado(vm, acoes, t.c)
     is Tela.VerNivel -> TelaNivel(vm, acoes, t.a)
     is Tela.VerMembro -> TelaMembro(vm, acoes, t)
@@ -75,7 +76,7 @@ private fun Conteudo(vm: PortalViewModel, acoes: Acoes, t: Tela) = when (t) {
 }
 
 @Composable
-private fun TelaInicio(vm: PortalViewModel) {
+private fun TelaInicio(vm: PortalViewModel, acoes: Acoes) {
     // As listas ficam aqui em cima para trocar de aba sem baixar tudo de novo.
     val modulos = carregar(vm) { vm.repo.modulos() }
     val comunicados = carregar(vm) { vm.repo.comunicados() }
@@ -98,7 +99,7 @@ private fun TelaInicio(vm: PortalViewModel) {
     ) { espaco ->
         Box(Modifier.padding(espaco).fillMaxSize()) {
             when (vm.aba) {
-                0 -> AbaComunicados(vm, comunicados, modulos)
+                0 -> AbaComunicados(vm, acoes, comunicados, modulos)
                 1 -> AbaIgreja(vm, acessos)
                 else -> AbaModulos(vm, modulos)
             }
@@ -107,14 +108,24 @@ private fun TelaInicio(vm: PortalViewModel) {
 }
 
 @Composable
-private fun AbaComunicados(vm: PortalViewModel, fonte: Fonte<ResultadoComunicados>, modulos: Fonte<List<Modulo>>) {
+private fun AbaComunicados(vm: PortalViewModel, acoes: Acoes, fonte: Fonte<ResultadoComunicados>, modulos: Fonte<List<Modulo>>) {
+    // O painel do módulo Secretários abre primeiro: é onde a igreja publica os comunicados às secretarias.
+    val secretarios = (modulos.estado as? Carga.Pronto)?.valor.orEmpty().firstOrNull { it.eSecretarios && !it.pendente }
+    var noPainel by rememberSaveable { mutableStateOf(true) }
     var filtro by remember { mutableStateOf<Categoria?>(null) }
     val abrirModulo = abridorDeModulo(vm)
-    val doPortal = (modulos.estado as? Carga.Pronto)?.valor.orEmpty().filter { it.pareceComunicado && !it.pendente }
+    val doPortal = (modulos.estado as? Carga.Pronto)?.valor.orEmpty().filter { it.pareceComunicado && !it.pendente && it != secretarios }
     Column {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
-            FilterChip(filtro == null, { filtro = null }, { Text("Todos") })
-            Categoria.entries.forEach { c -> FilterChip(filtro == c, { filtro = c }, { Text(c.rotulo) }) }
+            val painel = secretarios != null && noPainel
+            if (secretarios != null) FilterChip(painel, { noPainel = true }, { Text(secretarios.nome) })
+            FilterChip(!painel && filtro == null, { noPainel = false; filtro = null }, { Text("Todos") })
+            Categoria.entries.forEach { c -> FilterChip(!painel && filtro == c, { noPainel = false; filtro = c }, { Text(c.rotulo) }) }
+        }
+        if (secretarios != null && noPainel) {
+            val endereco = carregar(vm) { vm.repo.enderecoDoModulo(secretarios) }
+            Mostrar(endereco) { url -> key(url) { PainelWeb(vm, acoes, secretarios.nome, url, vm.pilha.size == 1, Modifier.weight(1f)) } }
+            return@Column
         }
         Mostrar(fonte) { r ->
             val lista = r.itens.filter { filtro == null || it.categoria == filtro }

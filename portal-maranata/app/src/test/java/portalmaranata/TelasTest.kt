@@ -64,6 +64,24 @@ class TelasTest {
         assertTrue("ce-1" in vm.lidos)
     }
 
+    @Test fun `painel dos secretarios abre primeiro em comunicados`() {
+        portal.json("/meus-modulos", """[{"moduloId":28,"nome":"Apoio Secretaria","versao":2,"pendenteId":0},{"moduloId":6,"nome":"Secretários","versao":1,"pendenteId":0}]""")
+        portal.json("/obter-url-v1", """{"url":"https://portal.presbiterio.org.br/secretarios/painel"}""")
+        iniciar()
+        tela.onNodeWithText("E-mail").performTextInput("irmao@exemplo.org")
+        tela.onNodeWithText("Senha").performTextInput("s3nha")
+        tela.onNodeWithText("Entrar").performClick()
+        esperar("Compartilhar texto")
+        tela.onNodeWithText("Secretários").assertIsSelected()
+        assertEquals("6", portal.pedidos.first { it.url.encodedPath == "/obter-url-v1" }.url.queryParameter("ModuloId"))
+        foto("13-secretarios")
+        tela.onNodeWithText("Todos").performClick()
+        esperar("Seminário de obreiros")
+        tela.onNodeWithText("Compartilhar texto").assertDoesNotExist()
+        assertEquals("linha 1\nlinha \"2\"", textoDoScript("\"linha 1\\nlinha \\\"2\\\"\""))
+        assertEquals("", textoDoScript("null"))
+    }
+
     @Test fun `gestao da igreja grupos e membros`() {
         entrar()
         tela.onNodeWithText("Igreja").performClick()
