@@ -1,0 +1,70 @@
+name: Portal Maranata
+
+on:
+  push:
+    paths: ["portal-maranata/**", ".github/workflows/portal-maranata.yml"]
+  pull_request:
+    paths: ["portal-maranata/**", ".github/workflows/portal-maranata.yml"]
+  schedule:
+    - cron: "17 9 * * 1" # segunda-feira: novas vulnerabilidades e troca de certificado
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-maranata-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: portal-maranata
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Testes, lint de segurança e compilação
+        run: ./gradlew --console=plain :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Antivírus no pacote gerado
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --infected app/build/outputs/apk/release/*.apk gradle/wrapper/gradle-wrapper.jar
+
+  auditoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Nenhuma chave ou pacote no repositório
+        run: scripts/verificar-segredos.sh
+      - name: Vulnerabilidades conhecidas nas dependências
+        run: scripts/verificar-dependencias.sh
+      - name: Certificado do portal
+        if: always()
+        run: scripts/verificar-pins.sh
+
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: github/codeql-action/init@v3
+        with: { languages: java-kotlin, build-mode: none, queries: security-extended }
+      - uses: github/codeql-action/analyze@v3

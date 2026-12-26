@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icm_vermelho">#BB1626</color>
+    <color name="fundo">#FAFBFC</color>
+    <style name="Tema.Portal" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:colorPrimary">@color/icm_vermelho</item>
+        <item name="android:colorAccent">@color/icm_vermelho</item>
+    </style>
+</resources>

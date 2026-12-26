@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Nada sem HTTPS; certificados instalados pelo usuário (usados em espionagem de tráfego) não valem. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">presbiterio.org.br</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+        <!--
+          Fixação na autoridade certificadora da igreja (DigiCert), não no certificado do site, que é
+          trocado todo ano. Depois da data de expiração o Android volta à validação normal, para o app
+          não parar de funcionar se a igreja mudar de fornecedor. Conferir: scripts/verificar-pins.sh
+        -->
+        <pin-set expiration="2028-01-31">
+            <!-- GeoTrust TLS RSA CA G1 (intermediária em uso) -->
+            <pin digest="SHA-256">SDG5orEv8iX6MNenIAxa8nQFNpROB/6+llsZdXHZNqs=</pin>
+            <!-- DigiCert Global Root G2 (raiz em uso) -->
+            <pin digest="SHA-256">i7WTqTvh0OioIruIfFR4kMPnBqrS2rdiVPl/s2uC/CY=</pin>
+            <!-- DigiCert TLS RSA4096 Root G5 (reserva) -->
+            <pin digest="SHA-256">ape1HIIZ6T5d7GS61YBs3rD4NVvkfnVwELcCRW4Bqv0=</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>
