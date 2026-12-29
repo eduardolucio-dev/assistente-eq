@@ -1,13 +1,34 @@
-# Assistente de EQ ao vivo
+# Assistente de Som
 
-App web (um único arquivo, `index.html`) que ouve o som pelo microfone do celular ou do notebook e sugere ajustes na mesa de som.
+App da equipe de som (mesa DBR de 24 canais), nas cores da igreja. Funciona no navegador e como aplicativo Android.
 
-- **Canal (PA):** LOW CUT 75 Hz, HIGH 12 kHz, MID + FREQ (100 Hz–8 kHz) e LOW 80 Hz. Tem perfis para voz, violão, guitarra, teclado, baixo, bumbo e mix geral.
-- **Retorno (AUX 1–4):** guarda a posição dos knobs AUX de cada canal, sugere quantas marcas subir ou baixar em cada canal e registra as frequências de microfonia de cada retorno.
-- Detector de microfonia, botão para congelar a leitura, análise de gravação e dicas faladas em português.
+**Baixar o APK:** [apk/AssistenteDeSom.apk](apk/AssistenteDeSom.apk)
 
-## Como usar
+## O que tem
 
-Abra pelo GitHub Pages (HTTPS, necessário para o microfone funcionar no celular) ou abra o `index.html` no Chrome.
+- **Assistente de EQ:** ouve o som pelo microfone do celular e diz o que ajustar
+  - *Canal:* LOW CUT, HIGH 12 kHz, MID + FREQ, LOW 80 Hz, com perfis de pregação, vozes, coral e instrumentos
+  - *Retorno (AUX 1–4):* mapa dos knobs AUX por canal, sugestões em marcas e frequências de microfonia guardadas
+  - *PA · EQ gráfico:* posições sugeridas para os 9 faders (63 Hz a 16 kHz)
+  - Detector de microfonia e dicas faladas em português
+- **Manual interativo da mesa:** seção master, canal completo, conexões e receitas passo a passo
+- **Curso de sonorização e mixagem:** 8 módulos com aulas e testes, progresso salvo no aparelho
+- **Checklist do culto** e ordem certa para ligar/desligar
 
-As sugestões são um ponto de partida: o microfone do celular não capta todas as frequências por igual, e quem decide é o ouvido.
+## Estrutura
+
+- `index.html`, `app.css`, `js/`: o app (é o mesmo código no site e no APK)
+- `android/`: projeto Android que empacota o app (WebView com microfone e voz nativa)
+
+## Gerar o APK
+
+Com Android SDK e Gradle instalados:
+
+```
+cd android
+KS_FILE=/caminho/som.keystore KS_PASS=senha gradle assembleRelease
+```
+
+Use sempre a mesma chave (`som.keystore`) para que o app atualize sem precisar desinstalar.
+
+Powered by Eduardo

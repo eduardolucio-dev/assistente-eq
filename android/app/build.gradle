@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+def webRoot = rootProject.projectDir.parentFile
+task syncWeb(type: Sync) {
+    from(webRoot) { include 'index.html', 'app.css', 'js/**' }
+    into "$projectDir/src/main/assets/www"
+}
+preBuild.dependsOn syncWeb
+android {
+    namespace 'br.eduardo.somsom'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.eduardo.assistentedesom'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KS_FILE') ?: "$rootDir/release.keystore")
+            storePassword System.getenv('KS_PASS') ?: ''
+            keyAlias 'som'
+            keyPassword System.getenv('KS_PASS') ?: ''
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
